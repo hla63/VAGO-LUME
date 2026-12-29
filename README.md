@@ -12,7 +12,7 @@ Say "OK Google" or hold the button, ask your question, and hear the answer throu
 
 ## Why this project exists
 
-Google dropped support for the Roav Bolt in Google Assistant ([announced in early 2025](https://androidauthority.com/google-killing-assistant-car-accessories-3524663)), and Anker has abandoned the product.
+Google dropped support for the Roav Bolt in Google Assistant ([first reported in early 2025](https://androidauthority.com/google-killing-assistant-car-accessories-3524663)), and Anker has abandoned the product.
 
 This repository started with a change of phone. The Bolt had to be paired again, but since support ended, its original setup can no longer be completed on a new device. A perfectly good accessory had become useless.
 
