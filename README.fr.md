@@ -49,11 +49,21 @@ Le [guide de l'appli](app-android/README.fr.md) donne la marche à suivre compl�
 
 Le protocole du Bolt n'est pas documenté. Il a été retrouvé avec l'aide de Claude, l'IA d'Anthropic, en trois étapes :
 
-1. **Sauvegarder le firmware**, en lisant la puce du Bolt par des fils soudés sur sa carte.
+1. **[Sauvegarder le firmware](#récupérer-le-firmware)**, en lisant la puce du Bolt par des fils soudés sur sa carte.
 2. **Comprendre le protocole**, en observant les échanges Bluetooth et en lisant cette sauvegarde : bouton, mot-clé, micro, voyants et sons.
 3. **Écrire l'appli**, avec sa propre liaison Bluetooth, son décodeur audio et sa session Gemini.
 
 L'appli ne remplace pas le firmware du Bolt, et il n'est pas nécessaire d'ouvrir le Bolt pour s'en servir.
+
+## Récupérer le firmware
+
+Ce n'est pas nécessaire pour utiliser l'appli. Ces fichiers s'adressent à ceux qui veulent sauvegarder ou étudier leur propre Bolt :
+
+- **[Procédure pas à pas](SAUVEGARDE-FIRMWARE-ROAV-BOLT.md)** : outils, ordre de mise sous tension, commandes, sauvegarde des réglages et dépannage.
+- **[Schéma de câblage](<Cablage-Roav-Bolt-SeenGreat (1).png>)** : comment relier la carte du Bolt à l'adaptateur USB.
+- **[Carte des registres](Roav-Bolt-register-map.pdf)** (PDF, en anglais) : les réglages internes du Bolt, décodés en partie d'après la sauvegarde.
+
+La procédure ne fait que lire le Bolt et n'y écrit rien. Il faut en revanche l'ouvrir et souder des fils sur sa carte, à vos risques.
 
 ## Ce que contient ce dépôt
 

@@ -49,11 +49,21 @@ The [app's guide](app-android/README.md) has the full instructions, including wh
 
 The Bolt's protocol is not documented. It was worked out with the help of Claude, Anthropic's AI, in three steps:
 
-1. **Back up the firmware** by reading the Bolt's chip through wires soldered to its board.
+1. **[Back up the firmware](#recovering-the-firmware)** by reading the Bolt's chip through wires soldered to its board.
 2. **Understand the protocol** by observing Bluetooth traffic and reading that backup: button, wake word, microphone, lights and sounds.
 3. **Write the app**, with its own Bluetooth link, audio decoder and Gemini session.
 
 The app does not replace the Bolt's firmware, and you do not need to open the Bolt to use it.
+
+## Recovering the firmware
+
+You do not need this to use the app. It is for anyone who wants to back up or study their own Bolt:
+
+- **[Step-by-step procedure](ROAV-BOLT-FIRMWARE-BACKUP.md)**: tools, power-up order, commands, settings backup and troubleshooting.
+- **[Wiring diagram](Wiring-Roav-Bolt-SeenGreat.png)**: how to connect the Bolt's board to the USB adapter.
+- **[Register map](Roav-Bolt-register-map.pdf)** (PDF): the Bolt's internal settings, partly decoded from the backup.
+
+The procedure only reads the Bolt and writes nothing to it. It does require opening the Bolt and soldering wires to its board, at your own risk.
 
 ## What is in this repository
 
