@@ -45,6 +45,13 @@ You need Android 12 or later, a Roav Bolt, and a Gemini API key from [Google AI 
 
 The [app's guide](app-android/README.md) has the full instructions, including what to do if the jack stays silent, and explains what happens to your data. Do not hold the Bolt's button for 12 seconds: that resets it.
 
+### Avoid conflicts with the phone
+
+- **Remove the "Nearby devices" permission from the phone's Google app.** Otherwise it can take over the connection to the Bolt. In Android's settings: **Apps > Google > Permissions > Nearby devices > Don't allow**.
+- **"OK Google" can also wake the phone's own assistant**, and you then get two answers. Use the Bolt's button instead, or turn off "Hey Google" detection in the phone's assistant settings. The Bolt recognizes the words by itself, so it does not need the phone's detection.
+
+Menu names vary from one phone to another.
+
 ## How it was made
 
 The Bolt's protocol is not documented. It was worked out with the help of Claude, Anthropic's AI, in three steps:

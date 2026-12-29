@@ -45,6 +45,13 @@ Il faut Android 12 ou plus, un Roav Bolt et une clé d'API Gemini de [Google AI 
 
 Le [guide de l'appli](app-android/README.fr.md) donne la marche à suivre complète, y compris si la prise jack reste muette, et explique ce que deviennent vos données. Ne maintenez pas le bouton du Bolt 12 secondes : cela le réinitialise.
 
+### Éviter les conflits avec le téléphone
+
+- **Retirez à l'appli Google du téléphone l'autorisation « Appareils à proximité ».** Sinon, elle peut prendre la connexion du Bolt. Dans les réglages d'Android : **Applis > Google > Autorisations > Appareils à proximité > Ne pas autoriser**.
+- **« OK Google » peut aussi réveiller l'assistant du téléphone**, et vous obtenez alors deux réponses. Utilisez plutôt le bouton du Bolt, ou désactivez la détection « Hey Google » dans les réglages de l'assistant du téléphone. Le Bolt reconnaît ces mots lui-même : il n'a pas besoin de la détection du téléphone.
+
+Le nom des menus change d'un téléphone à l'autre.
+
 ## Comment il a été fait
 
 Le protocole du Bolt n'est pas documenté. Il a été retrouvé avec l'aide de Claude, l'IA d'Anthropic, en trois étapes :

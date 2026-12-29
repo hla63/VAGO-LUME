@@ -26,6 +26,8 @@ Il faut Android 12 ou plus, le Bolt et une clé d'API de [Google AI Studio](http
 4. Retirer à l'appli **Google** du téléphone l'autorisation « Appareils à proximité ». Sinon, elle prend la connexion du Bolt.
 5. Voiture à l'arrêt, lancer **Développement > Diagnostic > Lancer le test**.
 
+**Deux réponses après « OK Google » ?** L'assistant du téléphone t'a entendu aussi. Utilise le bouton du Bolt, ou désactive la détection « Hey Google » du téléphone : le Bolt reconnaît ces mots lui-même.
+
 **Pas de son par la prise jack ?** Sur le Bolt de ce projet, la musique et le mains-libres étaient désactivés. Les **Outils avancés** permettent de les activer. C'est un **réglage permanent, écrit dans le Bolt**, qui redémarre ensuite.
 
 Ne pas maintenir le bouton 12 secondes : cela réinitialise le Bolt.
