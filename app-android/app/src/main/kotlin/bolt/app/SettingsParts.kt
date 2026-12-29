@@ -22,11 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import bolt.core.tr
 
 /** Certains téléphones n'ont pas toutes les pages de réglages : mieux vaut un message qu'un plantage. */
 internal fun Context.openSettings(i: Intent) = try { startActivity(i) } catch (e: RuntimeException) {
-    BoltEngine.log("ERR page de réglages absente : ${e.javaClass.simpleName}")
-    Toast.makeText(this, "Cette page de réglages n'existe pas sur ce téléphone.", Toast.LENGTH_LONG).show()
+    BoltEngine.log(tr("ERR page de réglages absente : ${e.javaClass.simpleName}", "ERR settings page missing: ${e.javaClass.simpleName}"))
+    Toast.makeText(this, tr("Cette page de réglages n'existe pas sur ce téléphone.", "This settings page does not exist on this phone."), Toast.LENGTH_LONG).show()
 }
 
 internal fun appSettings(ctx: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
@@ -38,8 +39,8 @@ internal fun StatusIconRow() {
     var allowed by remember { mutableStateOf(BoltService.iconAllowed(ctx)) }
     LifecycleResumeEffect(Unit) { allowed = BoltService.iconAllowed(ctx); onPauseOrDispose { } }
     if (!allowed) {
-        Text("L'éclair ne peut pas s'afficher en haut de l'écran : les notifications de l'appli sont bloquées.")
-        OutlinedButton(onClick = { ctx.openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) { Text("Autoriser les notifications") }
+        Text(tr("L'éclair ne peut pas s'afficher en haut de l'écran : les notifications de l'appli sont bloquées.", "The lightning icon can't be shown at the top of the screen: the app's notifications are blocked."))
+        OutlinedButton(onClick = { ctx.openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) { Text(tr("Autoriser les notifications", "Allow notifications")) }
     }
 }
 

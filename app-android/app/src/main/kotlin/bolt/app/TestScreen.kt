@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import bolt.core.TestReport
 import bolt.core.TestStep
 import bolt.core.Verdict
+import bolt.core.tr
 import java.io.IOException
 
 /** Test guidé en plein écran : une consigne à la fois, puis le bilan. */
@@ -70,9 +71,9 @@ internal fun TestScreen(v: TestView, onGrantBluetooth: () -> Unit) {
             val wide = maxWidth > maxHeight
             Column(Modifier.widthIn(max = if (wide) 1000.dp else 600.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (v.step == null) "Bilan" else "Étape ${v.step.ordinal + 1} sur ${TestStep.entries.size}", Modifier.weight(1f),
+                    Text(if (v.step == null) tr("Bilan", "Report") else tr("Étape ${v.step.ordinal + 1} sur ${TestStep.entries.size}", "Step ${v.step.ordinal + 1} of ${TestStep.entries.size}"), Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(GuidedTest::quit) { Text(if (v.step == null) "Fermer" else "Arrêter") }
+                    TextButton(GuidedTest::quit) { Text(if (v.step == null) tr("Fermer", "Close") else tr("Arrêter", "Stop")) }
                 }
                 if (v.step != null) LinearProgressIndicator(progress = { v.step.ordinal.toFloat() / TestStep.entries.size }, modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.primaryContainer, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -120,7 +121,7 @@ private fun StepButtons(v: TestView) = Column(Modifier.fillMaxWidth(), verticalA
         if (i == 0) MainButton(c) { GuidedTest.answer(v.id, i) }
         else OutlinedButton({ GuidedTest.answer(v.id, i) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(c) }
     }
-    if (v.result == null && v.step != TestStep.PERMISSIONS) TextButton(GuidedTest::skip, Modifier.align(Alignment.CenterHorizontally)) { Text("Passer cette étape") }
+    if (v.result == null && v.step != TestStep.PERMISSIONS) TextButton(GuidedTest::skip, Modifier.align(Alignment.CenterHorizontally)) { Text(tr("Passer cette étape", "Skip this step")) }
 }
 
 @Composable
@@ -161,7 +162,7 @@ private fun Checks(onGrantBluetooth: () -> Unit) {
                     }
                 }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(c.kind.label, Modifier.weight(1f))
-                    Text(when (c.ok) { true -> "✓"; false -> "Corriger"; null -> "À vérifier" }, style = MaterialTheme.typography.labelLarge,
+                    Text(when (c.ok) { true -> "✓"; false -> tr("Corriger", "Fix"); null -> tr("À vérifier", "To check") }, style = MaterialTheme.typography.labelLarge,
                         color = when (c.ok) { true -> MaterialTheme.colorScheme.onSurfaceVariant; false -> MaterialTheme.colorScheme.error; null -> MaterialTheme.colorScheme.tertiary })
                 }
             }
@@ -180,26 +181,26 @@ private fun Report(v: TestView) {
                     Text(r?.verdict?.mark ?: "–", Modifier.widthIn(min = 16.dp), fontWeight = FontWeight.Bold, color = verdictColor(r?.verdict ?: Verdict.SKIPPED))
                     Column {
                         Text(s.title)
-                        val d = if (r == null) "pas fait" else r.detail.ifEmpty { r.verdict.label }
+                        val d = if (r == null) tr("pas fait", "not done") else r.detail.ifEmpty { r.verdict.label }
                         Text(d.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
     }
-    Hint("Le fichier partagé contient ce bilan et le journal du test, sans tes paroles, ni noms, ni messages, ni clé Gemini.")
-    Hint("Reste à essayer à la main : un appel, la musique, la navigation, et couper puis remettre le contact.")
+    Hint(tr("Le fichier partagé contient ce bilan et le journal du test, sans tes paroles, ni noms, ni messages, ni clé Gemini.", "The shared file contains this report and the test log, without your words, names, messages or Gemini key."))
+    Hint(tr("Reste à essayer à la main : un appel, la musique, la navigation, et couper puis remettre le contact.", "Still to be tried by hand: a call, music, navigation, and turning the ignition off and on again."))
 }
 
 @Composable
 private fun ReportButtons() {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        MainButton("Partager le bilan") {
-            try { share(ctx, GuidedTest.export(ctx), "text/plain") } catch (e: IOException) { BoltEngine.log("ERR export : ${e.message}") }
+        MainButton(tr("Partager le bilan", "Share the report")) {
+            try { share(ctx, GuidedTest.export(ctx), "text/plain") } catch (e: IOException) { BoltEngine.log(tr("ERR export : ${e.message}", "ERR export: ${e.message}")) }
         }
         OutlinedButton({
-            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Bilan du Bolt", GuidedTest.summaryText(ctx)))
-        }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Copier sans le journal") }
+            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(tr("Bilan du Bolt", "Bolt report"), GuidedTest.summaryText(ctx)))
+        }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(tr("Copier sans le journal", "Copy without the log")) }
     }
 }

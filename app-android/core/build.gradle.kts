@@ -20,5 +20,6 @@ dependencies {
 
 tasks.test {
     useJUnit()
+    systemProperty("user.language", "fr"); systemProperty("user.country", "FR")   // les tests lisent les textes français
     testLogging { events("passed", "failed"); showStandardStreams = false }
 }

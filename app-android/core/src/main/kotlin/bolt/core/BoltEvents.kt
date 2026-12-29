@@ -2,13 +2,15 @@ package bolt.core
 
 /** Sens des messages que le Bolt envoie de lui-même (analyse du firmware, recoupée avec les journaux). */
 object BoltEvents {
-    enum class Kind(val label: String) {
-        PRESS("bouton : appui"),
-        SHORT("bouton : appui court"),
-        LONG("bouton : appui maintenu (0,5 s ou plus)"),
-        DOUBLE("bouton : double appui"),
-        OTHER("bouton : geste non répertorié"),
-        HOTWORD("mot-clé « OK Google » détecté")
+    enum class Kind(private val fr: String, private val en: String) {
+        PRESS("bouton : appui", "button: press"),
+        SHORT("bouton : appui court", "button: short press"),
+        LONG("bouton : appui maintenu (0,5 s ou plus)", "button: held (0.5 s or more)"),
+        DOUBLE("bouton : double appui", "button: double press"),
+        OTHER("bouton : geste non répertorié", "button: unlisted gesture"),
+        HOTWORD("mot-clé « OK Google » détecté", "“OK Google” wake word detected");
+
+        val label get() = tr(fr, en)
     }
 
     private val PRESS = byteArrayOf(0x01, 0x02)
@@ -66,8 +68,8 @@ object BoltEvents {
         val text = Proto.parse(m.payload)?.firstOrNull { it.number == 1 && it.wireType == 2 }?.bytes
             ?.takeWhile { it != 0.toByte() }?.filter { it in 32..126 }?.toByteArray()?.let { String(it, Charsets.US_ASCII) }.orEmpty()
         return when {
-            HOTWORD_CHIP_CRASH in text -> "la puce qui reconnaît « OK Google » a planté"
-            text.isEmpty() -> "sans précision"
+            HOTWORD_CHIP_CRASH in text -> tr("la puce qui reconnaît « OK Google » a planté", "the chip that recognizes “OK Google” crashed")
+            text.isEmpty() -> tr("sans précision", "no details")
             else -> text
         }
     }

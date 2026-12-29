@@ -6,7 +6,7 @@ object Json {
         val r = Reader(s)
         val v = r.value(0)
         r.ws()
-        require(r.p == s.length) { "JSON : reste inattendu" }
+        require(r.p == s.length) { tr("JSON : reste inattendu", "JSON: unexpected trailing data") }
         return v
     }
 
@@ -23,7 +23,7 @@ object Json {
                 o.append('}')
             }
             is List<*> -> { o.append('['); v.forEachIndexed { i, x -> if (i > 0) o.append(','); put(o, x) }; o.append(']') }
-            else -> throw IllegalArgumentException("type JSON non géré")
+            else -> throw IllegalArgumentException(tr("type JSON non géré", "unsupported JSON type"))
         }
     }
 
@@ -41,12 +41,12 @@ object Json {
     private class Reader(val s: String) {
         var p = 0
         fun ws() { while (p < s.length && s[p] in " \t\r\n") p++ }
-        fun peek(): Char { require(p < s.length) { "JSON tronqué" }; return s[p] }
-        fun eat(c: Char) { require(peek() == c) { "JSON : $c attendu" }; p++ }
-        fun word(w: String) { require(s.startsWith(w, p)) { "JSON invalide" }; p += w.length }
+        fun peek(): Char { require(p < s.length) { tr("JSON tronqué", "truncated JSON") }; return s[p] }
+        fun eat(c: Char) { require(peek() == c) { tr("JSON : $c attendu", "JSON: $c expected") }; p++ }
+        fun word(w: String) { require(s.startsWith(w, p)) { tr("JSON invalide", "invalid JSON") }; p += w.length }
 
         fun value(depth: Int): Any? {
-            require(depth < 64) { "JSON trop profond" }
+            require(depth < 64) { tr("JSON trop profond", "JSON nested too deeply") }
             ws()
             return when (peek()) {
                 '{' -> {
@@ -71,7 +71,7 @@ object Json {
                 else -> {
                     val i = p
                     while (p < s.length && (s[p].isDigit() || s[p] in "+-.eE")) p++
-                    s.substring(i, p).toDoubleOrNull() ?: throw IllegalArgumentException("JSON : nombre invalide")
+                    s.substring(i, p).toDoubleOrNull() ?: throw IllegalArgumentException(tr("JSON : nombre invalide", "JSON: invalid number"))
                 }
             }
         }
@@ -90,7 +90,7 @@ object Json {
                 val e = peek(); p++
                 when (e) {
                     'n' -> o.append('\n'); 't' -> o.append('\t'); 'r' -> o.append('\r'); 'b' -> o.append('\b'); 'f' -> o.append('\u000c')
-                    'u' -> { require(p + 4 <= s.length) { "JSON tronqué" }; o.append(s.substring(p, p + 4).toInt(16).toChar()); p += 4 }
+                    'u' -> { require(p + 4 <= s.length) { tr("JSON tronqué", "truncated JSON") }; o.append(s.substring(p, p + 4).toInt(16).toChar()); p += 4 }
                     else -> o.append(e)
                 }
             }

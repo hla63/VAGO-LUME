@@ -23,6 +23,8 @@ import bolt.core.TestResult
 import bolt.core.TestStep
 import bolt.core.Verdict
 import bolt.core.VoiceMeter
+import bolt.core.appLocale
+import bolt.core.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,10 +62,12 @@ data class TestView(
 
 /** Une autorisation ou un réglage du téléphone. [ok] est null quand Android ne permet pas de le lire. */
 data class PhoneCheck(val kind: Kind, val ok: Boolean?) {
-    enum class Kind(val label: String) {
-        BLUETOOTH("Appareils à proximité"), NOTIFY("Notifications de l'appli"),
-        BATTERY("Batterie sans restriction"),
-        GOOGLE("Appli Google sans « Appareils à proximité »")
+    enum class Kind(private val fr: String, private val en: String) {
+        BLUETOOTH("Appareils à proximité", "Nearby devices"), NOTIFY("Notifications de l'appli", "App notifications"),
+        BATTERY("Batterie sans restriction", "Unrestricted battery use"),
+        GOOGLE("Appli Google sans « Appareils à proximité »", "Google app without “Nearby devices”");
+
+        val label get() = tr(fr, en)
     }
 }
 
@@ -102,7 +106,7 @@ object GuidedTest {
             previous?.join()
             val muted = Controls.muted.value
             firstLine = BoltEngine.logLines.value.lastOrNull()?.let { it.id + 1 } ?: 0
-            BoltEngine.log("TEST GUIDÉ : début")
+            BoltEngine.log(tr("TEST GUIDÉ : début", "GUIDED TEST: start"))
             Controls.stopAll()
             grab(app)
             try {
@@ -140,8 +144,8 @@ object GuidedTest {
 
     private fun text(ctx: Context, log: List<String>): String {
         val p = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-        return TestReport.text(SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE).format(Date()),
-            "Appli ${p.versionName}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}", results, log)
+        return TestReport.text(SimpleDateFormat(tr("dd/MM/yyyy HH:mm", "yyyy-MM-dd HH:mm"), appLocale()).format(Date()),
+            tr("Appli ${p.versionName}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}", "App ${p.versionName}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"), results, log)
     }
 
     // ---- déroulement ----
@@ -166,7 +170,7 @@ object GuidedTest {
     }
 
     private fun finish() {
-        BoltEngine.log("TEST GUIDÉ : fin, ${TestReport.summary(results)}")
+        BoltEngine.log(tr("TEST GUIDÉ : fin, ${TestReport.summary(results)}", "GUIDED TEST: end, ${TestReport.summary(results)}"))
         state.value = TestView(null, results = results.toMap(), id = ++nextId)
     }
 
@@ -178,7 +182,7 @@ object GuidedTest {
             BoltEngine.log("TEST " + TestReport.line(step, r))
             if (r.verdict == Verdict.SKIPPED || step == TestStep.PERMISSIONS) return
             if (r.verdict == Verdict.OK) { show(TestView(step, result = r)); delay(1200); return }
-            if (ask(TestView(step, result = r, choices = listOf("Continuer", "Réessayer"))) == 0) return
+            if (ask(TestView(step, result = r, choices = listOf(tr("Continuer", "Continue"), tr("Réessayer", "Try again")))) == 0) return
         }
     }
 
@@ -186,9 +190,9 @@ object GuidedTest {
     private suspend fun attempt(ctx: Context, opts: ConnectOptions, step: TestStep): TestResult = coroutineScope {
         val work = async {
             if (step.needsBolt && !BoltEngine.state.value.voiceUp) {
-                if (BoltEngine.state.value.running) show(TestView(step, "Le Bolt s'est déconnecté. J'attends qu'il revienne…"))
+                if (BoltEngine.state.value.running) show(TestView(step, tr("Le Bolt s'est déconnecté. J'attends qu'il revienne…", "The Bolt has disconnected. Waiting for it to come back…")))
                 withTimeoutOrNull(25_000) { BoltEngine.state.first { it.voiceUp && it.answered || !it.running } }
-                if (!BoltEngine.state.value.voiceUp) return@async TestResult(Verdict.SKIPPED, "Bolt non connecté")
+                if (!BoltEngine.state.value.voiceUp) return@async TestResult(Verdict.SKIPPED, tr("Bolt non connecté", "Bolt not connected"))
             }
             perform(ctx, opts, step)
         }
@@ -200,7 +204,7 @@ object GuidedTest {
         val r = select<TestResult> {
             work.onAwait { it }
             skips.onReceive { TestResult(Verdict.SKIPPED) }
-            lost.onJoin { TestResult(Verdict.FAIL, "la liaison avec le Bolt a été perdue pendant l'étape") }
+            lost.onJoin { TestResult(Verdict.FAIL, tr("la liaison avec le Bolt a été perdue pendant l'étape", "the link with the Bolt was lost during this step")) }
         }
         work.cancelAndJoin(); lost.cancelAndJoin()
         r
@@ -229,10 +233,10 @@ object GuidedTest {
         TestStep.PROFILES -> profiles(ctx)
         TestStep.MIC -> mic(ctx)
         TestStep.HOTWORD -> hotword()
-        TestStep.SHORT -> button(step, BoltEvents.Kind.SHORT, "Appuie une fois, brièvement, sur le bouton du Bolt.")
-        TestStep.DOUBLE -> button(step, BoltEvents.Kind.DOUBLE, "Appuie deux fois de suite, rapidement.")
-        TestStep.LONG -> button(step, BoltEvents.Kind.LONG, "Maintiens le bouton environ une seconde, puis relâche.",
-            "Ne le garde pas enfoncé plus longtemps : un appui de 12 secondes réinitialise le Bolt.")
+        TestStep.SHORT -> button(step, BoltEvents.Kind.SHORT, tr("Appuie une fois, brièvement, sur le bouton du Bolt.", "Press the Bolt's button once, briefly."))
+        TestStep.DOUBLE -> button(step, BoltEvents.Kind.DOUBLE, tr("Appuie deux fois de suite, rapidement.", "Press twice in a row, quickly."))
+        TestStep.LONG -> button(step, BoltEvents.Kind.LONG, tr("Maintiens le bouton environ une seconde, puis relâche.", "Hold the button for about one second, then release it."),
+            tr("Ne le garde pas enfoncé plus longtemps : un appui de 12 secondes réinitialise le Bolt.", "Don't hold it any longer: a 12-second press resets the Bolt."))
         TestStep.PHONE_SOUND -> phoneSound(ctx)
         TestStep.BOLT_SOUND -> boltSounds()
         TestStep.LEDS -> leds()
@@ -257,13 +261,13 @@ object GuidedTest {
     }
 
     private suspend fun permissions(ctx: Context): TestResult {
-        ask(TestView(TestStep.PERMISSIONS, "Voici ce que le téléphone autorise. Touche une ligne pour la corriger, puis continue.",
-            "Si ton téléphone a un réglage « Démarrage automatique », l'appli ne peut pas le lire : vérifie-le à la main.", listOf("Continuer")))
+        ask(TestView(TestStep.PERMISSIONS, tr("Voici ce que le téléphone autorise. Touche une ligne pour la corriger, puis continue.", "Here is what the phone allows. Tap a line to fix it, then continue."),
+            tr("Si ton téléphone a un réglage « Démarrage automatique », l'appli ne peut pas le lire : vérifie-le à la main.", "If your phone has an “Autostart” setting, the app cannot read it: check it by hand."), listOf(tr("Continuer", "Continue"))))
         val l = checks(ctx)
         val missing = l.filter { it.ok == false }; val unknown = l.filter { it.ok == null }
         val d = listOfNotNull(
-            missing.joinToString { it.kind.label }.takeIf { it.isNotEmpty() }?.let { "manque : $it" },
-            unknown.joinToString { it.kind.label }.takeIf { it.isNotEmpty() }?.let { "non confirmé : $it" }).joinToString(" ; ")
+            missing.joinToString { it.kind.label }.takeIf { it.isNotEmpty() }?.let { tr("manque : $it", "missing: $it") },
+            unknown.joinToString { it.kind.label }.takeIf { it.isNotEmpty() }?.let { tr("non confirmé : $it", "not confirmed: $it") }).joinToString(tr(" ; ", "; "))
         return TestResult(if (missing.any { it.kind == PhoneCheck.Kind.BLUETOOTH }) Verdict.FAIL else if (missing.isNotEmpty()) Verdict.WARN else Verdict.OK, d)
     }
 
@@ -273,36 +277,36 @@ object GuidedTest {
         val t0 = System.nanoTime()
         val already = BoltEngine.state.value.running
         if (!already) {
-            if (!BoltEngine.hasConnectPermission(ctx)) return TestResult(Verdict.FAIL, "autorisation « Appareils à proximité » manquante")
-            if (adapter(ctx)?.isEnabled != true) return TestResult(Verdict.FAIL, "Bluetooth coupé sur le téléphone")
-            if (opts.address == null) return TestResult(Verdict.FAIL, "aucun Bolt choisi : quitte le test et choisis-le dans Réglages, Connexion")
-            show(TestView(TestStep.CONNECTION, "Mets le contact. Je me connecte au Bolt…", "Cela peut prendre une minute."))
+            if (!BoltEngine.hasConnectPermission(ctx)) return TestResult(Verdict.FAIL, tr("autorisation « Appareils à proximité » manquante", "“Nearby devices” permission missing"))
+            if (adapter(ctx)?.isEnabled != true) return TestResult(Verdict.FAIL, tr("Bluetooth coupé sur le téléphone", "Bluetooth is off on the phone"))
+            if (opts.address == null) return TestResult(Verdict.FAIL, tr("aucun Bolt choisi : quitte le test et choisis-le dans Réglages, Connexion", "no Bolt selected: leave the test and choose it in Settings, Connection"))
+            show(TestView(TestStep.CONNECTION, tr("Mets le contact. Je me connecte au Bolt…", "Turn on the ignition. Connecting to the Bolt…"), tr("Cela peut prendre une minute.", "This may take a minute.")))
             connect(ctx, opts.copy(handshake = true, voice = true))
-            withTimeoutOrNull(5000) { BoltEngine.state.first { it.running } } ?: return TestResult(Verdict.FAIL, "la connexion n'a pas démarré, voir le journal")
-        } else show(TestView(TestStep.CONNECTION, "Je vérifie la connexion…"))
+            withTimeoutOrNull(5000) { BoltEngine.state.first { it.running } } ?: return TestResult(Verdict.FAIL, tr("la connexion n'a pas démarré, voir le journal", "the connection did not start, see the log"))
+        } else show(TestView(TestStep.CONNECTION, tr("Je vérifie la connexion…", "Checking the connection…")))
         val s = withTimeoutOrNull(60_000) { BoltEngine.state.first { it.voiceUp && it.answered || !it.running } }
         return when {
-            s == null -> TestResult(Verdict.FAIL, "pas de réponse du Bolt en 60 s (contrôle ${BoltEngine.state.value.controlUp.word()}, voix ${BoltEngine.state.value.voiceUp.word()})")
-            !s.running -> TestResult(Verdict.FAIL, s.status)
-            already -> TestResult(Verdict.OK, "déjà connecté")
-            else -> TestResult(Verdict.OK, "en %.1f s".format(Locale.FRANCE, (System.nanoTime() - t0) / 1e9))
+            s == null -> TestResult(Verdict.FAIL, tr("pas de réponse du Bolt en 60 s (contrôle ${BoltEngine.state.value.controlUp.word()}, voix ${BoltEngine.state.value.voiceUp.word()})", "no response from the Bolt within 60 s (control ${BoltEngine.state.value.controlUp.word()}, voice ${BoltEngine.state.value.voiceUp.word()})"))
+            !s.running -> TestResult(Verdict.FAIL, s.status.ifEmpty { Phase.OFF.title })
+            already -> TestResult(Verdict.OK, tr("déjà connecté", "already connected"))
+            else -> TestResult(Verdict.OK, tr("en %.1f s", "in %.1f s").format(appLocale(), (System.nanoTime() - t0) / 1e9))
         }
     }
 
-    private fun Boolean.word() = if (this) "oui" else "non"
+    private fun Boolean.word() = if (this) tr("oui", "yes") else tr("non", "no")
 
     @SuppressLint("MissingPermission")
     private suspend fun profiles(ctx: Context): TestResult {
-        show(TestView(TestStep.PROFILES, "Je lis les réglages du Bolt…", "Lecture seule, rien n'est modifié."))
+        show(TestView(TestStep.PROFILES, tr("Je lis les réglages du Bolt…", "Reading the Bolt's settings…"), tr("Lecture seule, rien n'est modifié.", "Read only, nothing is changed.")))
         BoltEngine.sendRaw(false, BoltEvents.READ_AUDIO_PROFILES)
         val s = withTimeoutOrNull(5000) { BoltEngine.state.first { it.a2dp != null && it.handsFree != null } }
-            ?: return TestResult(Verdict.FAIL, "le Bolt n'a pas répondu à la lecture")
+            ?: return TestResult(Verdict.FAIL, tr("le Bolt n'a pas répondu à la lecture", "the Bolt did not reply to the reading"))
         fun up(p: Int) = try { adapter(ctx)?.getProfileConnectionState(p) == BluetoothProfile.STATE_CONNECTED } catch (_: SecurityException) { false }
         val music = up(BluetoothProfile.A2DP); val calls = up(BluetoothProfile.HEADSET)
-        val d = "dans le Bolt : musique ${s.a2dp!!.word()}, appels ${s.handsFree!!.word()} ; connectés au téléphone : musique ${music.word()}, appels ${calls.word()}"
+        val d = tr("dans le Bolt : musique ${s.a2dp!!.word()}, appels ${s.handsFree!!.word()} ; connectés au téléphone : musique ${music.word()}, appels ${calls.word()}", "in the Bolt: music ${s.a2dp!!.word()}, calls ${s.handsFree!!.word()}; connected to the phone: music ${music.word()}, calls ${calls.word()}")
         return when {
-            !s.a2dp || !s.handsFree -> TestResult(Verdict.FAIL, "$d. À activer dans Développement, Diagnostic, Outils avancés")
-            !music || !calls -> TestResult(Verdict.WARN, "$d. Regarde les options du Bolt dans les réglages Bluetooth d'Android")
+            !s.a2dp || !s.handsFree -> TestResult(Verdict.FAIL, tr("$d. À activer dans Développement, Diagnostic, Outils avancés", "$d. Turn on in Developer, Diagnostics, Advanced tools"))
+            !music || !calls -> TestResult(Verdict.WARN, tr("$d. Regarde les options du Bolt dans les réglages Bluetooth d'Android", "$d. Check the Bolt's options in Android's Bluetooth settings"))
             else -> TestResult(Verdict.OK, d)
         }
     }
@@ -318,11 +322,11 @@ object GuidedTest {
     private suspend fun mic(ctx: Context): TestResult {
         meter.reset()
         try {
-            show(TestView(TestStep.MIC, "J'ouvre le micro du Bolt…"))
+            show(TestView(TestStep.MIC, tr("J'ouvre le micro du Bolt…", "Opening the Bolt's microphone…")))
             BoltEngine.sendRaw(false, Handshake.MIC_START)
-            withTimeoutOrNull(4000) { BoltEngine.state.first { it.streaming } } ?: return TestResult(Verdict.FAIL, "le Bolt n'a pas ouvert son micro")
+            withTimeoutOrNull(4000) { BoltEngine.state.first { it.streaming } } ?: return TestResult(Verdict.FAIL, tr("le Bolt n'a pas ouvert son micro", "the Bolt did not open its microphone"))
             for (left in 6 downTo 1) {
-                show(TestView(TestStep.MIC, "Compte à voix haute jusqu'à cinq, assis à ta place, puis tais-toi.", "Encore $left s. Le son reste dans le téléphone.", listening = true))
+                show(TestView(TestStep.MIC, tr("Compte à voix haute jusqu'à cinq, assis à ta place, puis tais-toi.", "Count aloud to five from your seat, then stay quiet."), tr("Encore $left s. Le son reste dans le téléphone.", "$left s left. The sound stays on the phone."), listening = true))
                 repeat(10) { level.value = meter.live; delay(100) }
             }
         } finally { level.value = 0f; closeMic() }
@@ -331,29 +335,29 @@ object GuidedTest {
         if (r.verdict == Verdict.FAIL) return r
         val (pcm, rate) = meter.recording()
         var played = true
-        val c = playAndAsk(TestView(TestStep.MIC, "Écoute ce que le Bolt a entendu…"),
-            TestView(TestStep.MIC, "T'es-tu entendu ?", choices = listOf("Oui, clairement", "Oui, mais mal", "Non, rien", "Réécouter"))) { played = play(pcm, rate) }
+        val c = playAndAsk(TestView(TestStep.MIC, tr("Écoute ce que le Bolt a entendu…", "Listen to what the Bolt heard…")),
+            TestView(TestStep.MIC, tr("T'es-tu entendu ?", "Did you hear yourself?"), choices = listOf(tr("Oui, clairement", "Yes, clearly"), tr("Oui, mais mal", "Yes, but poorly"), tr("Non, rien", "No, nothing"), tr("Réécouter", "Listen again")))) { played = play(pcm, rate) }
         meter.reset()
-        if (!played) return TestResult(Verdict.WARN, "${r.detail} ; réécoute impossible sur ce téléphone")
+        if (!played) return TestResult(Verdict.WARN, tr("${r.detail} ; réécoute impossible sur ce téléphone", "${r.detail}; playback not possible on this phone"))
         val v = if (c != 0 || !closed) Verdict.WARN else r.verdict
-        return TestResult(v, listOfNotNull(r.detail, listOf("réécoute claire", "réécoute mauvaise", "réécoute inaudible, volume ${volume(ctx)} %")[c],
-            if (closed) null else "le micro ne s'est pas refermé").joinToString(" ; "))
+        return TestResult(v, listOfNotNull(r.detail, listOf(tr("réécoute claire", "clear playback"), tr("réécoute mauvaise", "poor playback"), tr("réécoute inaudible, volume ${volume(ctx)} %", "inaudible playback, volume ${volume(ctx)}%"))[c],
+            if (closed) null else tr("le micro ne s'est pas refermé", "the microphone did not close")).joinToString(tr(" ; ", "; ")))
     }
 
     private suspend fun hotword(): TestResult {
-        if (!micClosed()) return TestResult(Verdict.FAIL, "le micro est resté ouvert avant l'essai")
+        if (!micClosed()) return TestResult(Verdict.FAIL, tr("le micro est resté ouvert avant l'essai", "the microphone was still open before the test"))
         meter.reset()
         try {
-            if (waitFor(TestView(TestStep.HOTWORD, "Dis « OK Google », puis plus rien.", "Le Bolt le reconnaît lui-même."), BoltEvents.Kind.HOTWORD) != null)
-                return TestResult(Verdict.FAIL, "mot-clé non reconnu en 25 s")
+            if (waitFor(TestView(TestStep.HOTWORD, tr("Dis « OK Google », puis plus rien.", "Say “OK Google”, then nothing more."), tr("Le Bolt le reconnaît lui-même.", "The Bolt recognizes it by itself.")), BoltEvents.Kind.HOTWORD) != null)
+                return TestResult(Verdict.FAIL, tr("mot-clé non reconnu en 25 s", "wake word not recognized within 25 s"))
             val voice = withTimeoutOrNull(3000) { while (!meter.started) delay(50) } != null
-            return if (voice) TestResult(Verdict.OK) else TestResult(Verdict.WARN, "mot-clé reconnu, mais le micro ne s'est pas ouvert")
+            return if (voice) TestResult(Verdict.OK) else TestResult(Verdict.WARN, tr("mot-clé reconnu, mais le micro ne s'est pas ouvert", "wake word recognized, but the microphone did not open"))
         } finally { closeMic() }
     }
 
     private suspend fun button(step: TestStep, k: BoltEvents.Kind, text: String, hint: String = ""): TestResult {
         val others = waitFor(TestView(step, text, hint), k) ?: return TestResult(Verdict.OK)
-        return TestResult(Verdict.FAIL, "geste non reçu en 25 s" + if (others.isEmpty()) "" else ", reçu à la place : ${others.joinToString()}")
+        return TestResult(Verdict.FAIL, tr("geste non reçu en 25 s", "gesture not received within 25 s") + if (others.isEmpty()) "" else tr(", reçu à la place : ${others.joinToString()}", ", received instead: ${others.joinToString()}"))
     }
 
     /** Null si [k] est arrivé à temps ; sinon ce qui est arrivé à la place. */
@@ -367,9 +371,9 @@ object GuidedTest {
                 if (g == k) break
                 if (g == BoltEvents.Kind.HOTWORD) closeMic()
                 if (g == BoltEvents.Kind.PRESS) continue        // annonce de chaque appui, avant le geste lui-même
-                val what = g.label.removePrefix("bouton : ")
+                val what = g.label.removePrefix(tr("bouton : ", "button: "))
                 others.add(what)
-                show(v.copy(hint = listOf("Reçu : $what. Essaie encore.", v.hint).filter { it.isNotEmpty() }.joinToString("\n")))
+                show(v.copy(hint = listOf(tr("Reçu : $what. Essaie encore.", "Received: $what. Try again."), v.hint).filter { it.isNotEmpty() }.joinToString("\n")))
             }
             true
         }
@@ -385,55 +389,55 @@ object GuidedTest {
 
     /** Sortie choisie par Android pour la musique. Le type seulement, jamais le nom de l'appareil. */
     private fun route(ctx: Context): String {
-        if (Build.VERSION.SDK_INT < 33) return "inconnue"
+        if (Build.VERSION.SDK_INT < 33) return tr("inconnue", "unknown")
         return ctx.getSystemService(AudioManager::class.java).getAudioDevicesForAttributes(speech).joinToString { when (it.type) {
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "haut-parleur du téléphone"
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> "prise du téléphone"
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> tr("haut-parleur du téléphone", "phone speaker")
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> tr("prise du téléphone", "phone jack")
             else -> "type ${it.type}"
-        } }.ifEmpty { "inconnue" }
+        } }.ifEmpty { tr("inconnue", "unknown") }
     }
 
     private suspend fun phoneSound(ctx: Context): TestResult {
         var spoke = true; var out = ""
-        val q = TestView(TestStep.PHONE_SOUND, "D'où venait la voix ?", choices = listOf("De la voiture", "Du téléphone", "Rien entendu", "Rejouer"))
+        val q = TestView(TestStep.PHONE_SOUND, tr("D'où venait la voix ?", "Where did the voice come from?"), choices = listOf(tr("De la voiture", "The car"), tr("Du téléphone", "The phone"), tr("Rien entendu", "Heard nothing"), tr("Rejouer", "Play again")))
         val c = try {
-            playAndAsk(TestView(TestStep.PHONE_SOUND, "Le téléphone parle…", "Monte le volume du téléphone et de la voiture si besoin."), q) {
-                Speaker.say("Test du son. Tu dois m'entendre dans les haut-parleurs de la voiture.")
+            playAndAsk(TestView(TestStep.PHONE_SOUND, tr("Le téléphone parle…", "The phone is speaking…"), tr("Monte le volume du téléphone et de la voiture si besoin.", "Turn up the phone and car volume if needed.")), q) {
+                Speaker.say(tr("Test du son. Tu dois m'entendre dans les haut-parleurs de la voiture.", "Sound test. You should hear me through the car speakers."))
                 spoke = Speaker.speaking.value
                 out = route(ctx)
                 withTimeoutOrNull(20_000) { Speaker.speaking.first { !it } }
             }
         } finally { Speaker.stop() }
-        val d = "sortie : $out, volume ${volume(ctx)} %"
+        val d = tr("sortie : $out, volume ${volume(ctx)} %", "output: $out, volume ${volume(ctx)}%")
         return when {
-            !spoke -> TestResult(Verdict.FAIL, "synthèse vocale indisponible sur le téléphone")
+            !spoke -> TestResult(Verdict.FAIL, tr("synthèse vocale indisponible sur le téléphone", "text-to-speech unavailable on the phone"))
             c == 0 -> TestResult(Verdict.OK, d)
-            c == 1 -> TestResult(Verdict.FAIL, "entendu sur le téléphone, pas dans la voiture ; $d")
-            else -> TestResult(Verdict.FAIL, "rien entendu ; $d")
+            c == 1 -> TestResult(Verdict.FAIL, tr("entendu sur le téléphone, pas dans la voiture ; $d", "heard on the phone, not in the car; $d"))
+            else -> TestResult(Verdict.FAIL, tr("rien entendu ; $d", "nothing heard; $d"))
         }
     }
 
     private suspend fun boltSounds(): TestResult {
-        val names = listOf("son d'écoute" to BoltEvents.SOUND_START, "son de fin" to BoltEvents.SOUND_END)
+        val names = listOf(tr("son d'écoute", "listening sound") to BoltEvents.SOUND_START, tr("son de fin", "end sound") to BoltEvents.SOUND_END)
         val heard = names.mapIndexed { i, (name, message) ->
-            playAndAsk(TestView(TestStep.BOLT_SOUND, "Le Bolt joue un son…"),
-                TestView(TestStep.BOLT_SOUND, "As-tu entendu un petit son ?", "Son ${i + 1} sur ${names.size} : $name", listOf("Oui", "Non", "Rejouer"))) {
+            playAndAsk(TestView(TestStep.BOLT_SOUND, tr("Le Bolt joue un son…", "The Bolt is playing a sound…")),
+                TestView(TestStep.BOLT_SOUND, tr("As-tu entendu un petit son ?", "Did you hear a short sound?"), tr("Son ${i + 1} sur ${names.size} : $name", "Sound ${i + 1} of ${names.size}: $name"), listOf(tr("Oui", "Yes"), tr("Non", "No"), tr("Rejouer", "Play again")))) {
                 BoltEngine.sendRaw(false, message); delay(1500)
             } == 0
         }
-        val d = names.indices.joinToString { "${names[it].first} ${if (heard[it]) "entendu" else "non entendu"}" }
+        val d = names.indices.joinToString { tr("${names[it].first} ${if (heard[it]) "entendu" else "non entendu"}", "${names[it].first} ${if (heard[it]) "heard" else "not heard"}") }
         return TestResult(if (heard.all { it }) Verdict.OK else if (heard.any { it }) Verdict.WARN else Verdict.FAIL, d)
     }
 
     private suspend fun leds(): TestResult = coroutineScope {
         val all = listOf(
-            Triple(Led.LISTENING, "écoute", "Des impulsions blanches ?"),
-            Triple(Led.THINKING, "réflexion", "Une lumière blanche tamisée qui tourne ?"),
-            Triple(Led.SPEAKING, "réponse", "Des impulsions blanches lentes ?"),
-            Triple(Led.ERROR, "erreur", "Un clignotement blanc ?"),
-            Triple(Led.MUTED, "micro coupé", "Un orange tamisé, fixe ?"),
-            Triple(Led.OFF, "éteint", "Plus aucune lumière ?"))
+            Triple(Led.LISTENING, tr("écoute", "listening"), tr("Des impulsions blanches ?", "White pulses?")),
+            Triple(Led.THINKING, tr("réflexion", "thinking"), tr("Une lumière blanche tamisée qui tourne ?", "A dim white light spinning?")),
+            Triple(Led.SPEAKING, tr("réponse", "answering"), tr("Des impulsions blanches lentes ?", "Slow white pulses?")),
+            Triple(Led.ERROR, tr("erreur", "error"), tr("Un clignotement blanc ?", "Blinking white?")),
+            Triple(Led.MUTED, tr("micro coupé", "microphone muted"), tr("Un orange tamisé, fixe ?", "A dim, steady orange?")),
+            Triple(Led.OFF, tr("éteint", "off"), tr("Plus aucune lumière ?", "No light at all?")))
         val seen = ArrayList<Pair<String, Int>>()
         try {
             for ((i, t) in all.withIndex()) {
@@ -443,37 +447,37 @@ object GuidedTest {
                     val every = led.repeatMs
                     while (every > 0 && isActive) { delay(every); BoltEngine.sendRaw(false, led.message) }
                 }
-                val c = ask(TestView(TestStep.LEDS, question, "Regarde l'anneau du Bolt. Voyant ${i + 1} sur ${all.size}.", listOf("Oui", "Autre chose", if (led == Led.OFF) "Encore allumé" else "Rien")))
+                val c = ask(TestView(TestStep.LEDS, question, tr("Regarde l'anneau du Bolt. Voyant ${i + 1} sur ${all.size}.", "Look at the Bolt's ring. Light ${i + 1} of ${all.size}."), listOf(tr("Oui", "Yes"), tr("Autre chose", "Something else"), if (led == Led.OFF) tr("Encore allumé", "Still on") else tr("Rien", "Nothing"))))
                 light.cancelAndJoin()
                 seen.add(name to c)
             }
         } finally { if (BoltEngine.state.value.voiceUp) BoltEngine.sendRaw(false, Led.OFF.message) }
         val wrong = seen.filter { it.second != 0 }
-        val d = if (wrong.isEmpty()) "les ${seen.size} comme prévu" else wrong.joinToString { (n, c) -> "$n : ${if (c == 1) "différent" else if (n == "éteint") "encore allumé" else "rien"}" }
+        val d = if (wrong.isEmpty()) tr("les ${seen.size} comme prévu", "all ${seen.size} as expected") else wrong.joinToString { (n, c) -> tr("$n : ${if (c == 1) "différent" else if (n == "éteint") "encore allumé" else "rien"}", "$n: ${if (c == 1) "different" else if (n == "off") "still on" else "nothing"}") }
         TestResult(if (wrong.isEmpty()) Verdict.OK else if (wrong.size == seen.size) Verdict.FAIL else Verdict.WARN, d)
     }
 
     /** Dernière étape : le Bolt retrouve son fonctionnement normal. Ni la question ni la réponse ne vont dans le bilan. */
     private suspend fun gemini(ctx: Context): TestResult {
-        if (!micClosed()) return TestResult(Verdict.FAIL, "le micro est resté ouvert avant l'essai")
+        if (!micClosed()) return TestResult(Verdict.FAIL, tr("le micro est resté ouvert avant l'essai", "the microphone was still open before the test"))
         release(ctx)
         val g = Gemini.settings.value
-        if (!g.enabled || !g.hasKey) return TestResult(Verdict.SKIPPED, "Gemini n'est pas activé")
+        if (!g.enabled || !g.hasKey) return TestResult(Verdict.SKIPPED, tr("Gemini n'est pas activé", "Gemini is not turned on"))
         if (Controls.muted.value) Controls.setMuted(false)
         try {
-            show(TestView(TestStep.GEMINI, "Dis « OK Google », puis « quelle heure est-il ? ».", "Cette fois, ta voix est envoyée à Google, comme d'habitude."))
+            show(TestView(TestStep.GEMINI, tr("Dis « OK Google », puis « quelle heure est-il ? ».", "Say “OK Google”, then “what time is it?”."), tr("Cette fois, ta voix est envoyée à Google, comme d'habitude.", "This time, your voice is sent to Google, as usual.")))
             // La nouvelle question efface l'échange précédent
             withTimeoutOrNull(30_000) { BoltEngine.state.first { it.streaming }; Gemini.state.first { it.busy && it.said.isEmpty() } }
-                ?: return TestResult(Verdict.FAIL, "aucune question reçue en 30 s")
+                ?: return TestResult(Verdict.FAIL, tr("aucune question reçue en 30 s", "no question received within 30 s"))
             val t0 = System.nanoTime()
-            show(TestView(TestStep.GEMINI, "Question en cours, attends la réponse…"))
+            show(TestView(TestStep.GEMINI, tr("Question en cours, attends la réponse…", "Question in progress, wait for the answer…")))
             val s = withTimeoutOrNull(45_000) { Gemini.state.first { it.error || it.said.isNotBlank() } }
-                ?: return TestResult(Verdict.FAIL, "pas de réponse en 45 s")
+                ?: return TestResult(Verdict.FAIL, tr("pas de réponse en 45 s", "no answer within 45 s"))
             if (s.error) return TestResult(Verdict.FAIL, s.status)
-            val d = "réponse commencée %.1f s après l'ouverture du micro".format(Locale.FRANCE, (System.nanoTime() - t0) / 1e9)
+            val d = tr("réponse commencée %.1f s après l'ouverture du micro", "answer started %.1f s after the microphone opened").format(appLocale(), (System.nanoTime() - t0) / 1e9)
             withTimeoutOrNull(40_000) { Gemini.state.first { !it.busy }; Gemini.speaking.first { !it } }
-            val c = ask(TestView(TestStep.GEMINI, "As-tu entendu la bonne heure dans la voiture ?", choices = listOf("Oui", "Réponse fausse ou coupée", "Rien entendu")))
-            return TestResult(if (c == 0) Verdict.OK else if (c == 1) Verdict.WARN else Verdict.FAIL, listOf(d, "$d ; réponse fausse ou coupée", "$d ; rien entendu")[c])
+            val c = ask(TestView(TestStep.GEMINI, tr("As-tu entendu la bonne heure dans la voiture ?", "Did you hear the correct time in the car?"), choices = listOf(tr("Oui", "Yes"), tr("Réponse fausse ou coupée", "Wrong or cut-off answer"), tr("Rien entendu", "Heard nothing"))))
+            return TestResult(if (c == 0) Verdict.OK else if (c == 1) Verdict.WARN else Verdict.FAIL, listOf(d, tr("$d ; réponse fausse ou coupée", "$d; wrong or cut-off answer"), tr("$d ; rien entendu", "$d; nothing heard"))[c])
         } finally { if (BoltEngine.state.value.streaming || Gemini.state.value.busy || Gemini.speaking.value) Controls.stopAll() }
     }
 
@@ -483,13 +487,13 @@ object GuidedTest {
             AudioTrack.Builder().setAudioAttributes(speech)
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
-        } catch (e: RuntimeException) { BoltEngine.log("ERR réécoute : ${e.javaClass.simpleName}"); return false }
+        } catch (e: RuntimeException) { BoltEngine.log(tr("ERR réécoute : ${e.javaClass.simpleName}", "ERR playback: ${e.javaClass.simpleName}")); return false }
         return try {
             t.write(pcm, 0, pcm.size)
             t.play()
             delay(pcm.size * 1000L / rate + 500)        // un casque Bluetooth joue avec un peu de retard
             true
-        } catch (e: IllegalStateException) { BoltEngine.log("ERR réécoute : ${e.message}"); false
+        } catch (e: IllegalStateException) { BoltEngine.log(tr("ERR réécoute : ${e.message}", "ERR playback: ${e.message}")); false
         } finally { t.release() }
     }
 }

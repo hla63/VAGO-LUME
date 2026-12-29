@@ -29,7 +29,7 @@ object Handshake {
      */
     fun buildBlock(unixMillis: Long, timeZone: String = "Europe/Paris"): ByteArray {
         val tz = timeZone.toByteArray(Charsets.US_ASCII)
-        require(tz.size < 128) { "fuseau trop long" }
+        require(tz.size < 128) { tr("fuseau trop long", "time zone too long") }
         val ts = unixMillis and 0xFFFFFFFFL
         val body = concat(
             byteArrayOf(0x08, 0xA2.toByte(), 0x03),            // champ 1 = 418 (valeur observée)

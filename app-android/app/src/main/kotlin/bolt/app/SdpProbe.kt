@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import bolt.core.SdpServices
+import bolt.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.UUID
 
@@ -30,11 +31,11 @@ object SdpProbe {
     fun run(context: Context, address: String) {
         val app = context.applicationContext
         if (busy.value) return
-        if (!BoltEngine.hasConnectPermission(app)) { BoltEngine.log("SERVICES : autorisation Bluetooth manquante"); return }
+        if (!BoltEngine.hasConnectPermission(app)) { BoltEngine.log(tr("SERVICES : autorisation Bluetooth manquante", "SERVICES: Bluetooth permission missing")); return }
         val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
         val device = try { adapter?.getRemoteDevice(address) } catch (_: IllegalArgumentException) { null }
         if (adapter == null || !adapter.isEnabled || device == null) {
-            BoltEngine.log("SERVICES : Bluetooth coupé ou adresse invalide"); return
+            BoltEngine.log(tr("SERVICES : Bluetooth coupé ou adresse invalide", "SERVICES: Bluetooth off or invalid address")); return
         }
         busy.value = true
         Session(app, device).begin()
@@ -52,16 +53,16 @@ object SdpProbe {
         fun begin() {
             try {
                 val cached = device.uuids?.map { it.uuid }.orEmpty()
-                BoltEngine.log("SERVICES en mémoire dans Android : ${cached.size}")
+                BoltEngine.log(tr("SERVICES en mémoire dans Android : ${cached.size}", "SERVICES cached by Android: ${cached.size}"))
                 SdpServices.lines(cached).forEach { BoltEngine.log("   $it") }
                 // ACTION_UUID vient du processus Bluetooth, qui n'est pas l'utilisateur « system » : il faut EXPORTED.
                 // C'est une diffusion protégée, aucune autre appli ne peut l'imiter.
                 ContextCompat.registerReceiver(app, this, IntentFilter(BluetoothDevice.ACTION_UUID), ContextCompat.RECEIVER_EXPORTED)
                 registered = true
                 main.postDelayed(end, TIMEOUT_MS)
-                if (device.fetchUuidsWithSdp()) BoltEngine.log("SERVICES : question envoyée au Bolt, attente de la réponse…")
-                else { BoltEngine.log("SERVICES : Android a refusé de poser la question"); finish() }
-            } catch (e: SecurityException) { BoltEngine.log("SERVICES : refusé par Android (${e.message})"); finish() }
+                if (device.fetchUuidsWithSdp()) BoltEngine.log(tr("SERVICES : question envoyée au Bolt, attente de la réponse…", "SERVICES: question sent to the Bolt, waiting for the reply…"))
+                else { BoltEngine.log(tr("SERVICES : Android a refusé de poser la question", "SERVICES: Android refused to ask the question")); finish() }
+            } catch (e: SecurityException) { BoltEngine.log(tr("SERVICES : refusé par Android (${e.message})", "SERVICES: denied by Android (${e.message})")); finish() }
         }
 
         @Suppress("DEPRECATION")
@@ -84,10 +85,10 @@ object SdpProbe {
             if (registered) try { app.unregisterReceiver(this) } catch (_: IllegalArgumentException) {}
             busy.value = false
             if (!answered) {
-                BoltEngine.log("SERVICES : pas de réponse exploitable du Bolt. On ne peut RIEN conclure (Bolt éteint, occupé ou hors de portée ?)")
+                BoltEngine.log(tr("SERVICES : pas de réponse exploitable du Bolt. On ne peut RIEN conclure (Bolt éteint, occupé ou hors de portée ?)", "SERVICES: no usable reply from the Bolt. NOTHING can be concluded (Bolt off, busy or out of range?)"))
                 return
             }
-            BoltEngine.log("SERVICES annoncés d'après Android : ${found.size}")
+            BoltEngine.log(tr("SERVICES annoncés d'après Android : ${found.size}", "SERVICES advertised according to Android: ${found.size}"))
             SdpServices.lines(found).forEach { BoltEngine.log("   $it") }
             SdpServices.conclusion(found).forEach { BoltEngine.log("   => $it") }
         }

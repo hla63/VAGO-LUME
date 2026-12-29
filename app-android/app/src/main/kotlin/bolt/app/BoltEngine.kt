@@ -18,6 +18,7 @@ import bolt.core.RawGuard
 import bolt.core.StreamingWav
 import bolt.core.VoiceParams
 import bolt.core.VoiceSink
+import bolt.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
@@ -50,7 +51,8 @@ data class Options(
 data class LogLine(val id: Long, val text: String)
 
 data class UiState(
-    val status: String = "Déconnecté",
+    /** Vide quand le Bolt est déconnecté sans raison particulière. */
+    val status: String = "",
     val running: Boolean = false,
     val controlUp: Boolean = false,
     val voiceUp: Boolean = false,
@@ -121,10 +123,10 @@ object BoltEngine {
 
     /** Efface ces fichiers, sauf pendant une écoute. À appeler seulement après confirmation. */
     fun deleteStored(ctx: Context) {
-        if (state.value.streaming) { log("Fichiers non supprimés : écoute en cours"); return }
+        if (state.value.streaming) { log(tr("Fichiers non supprimés : écoute en cours", "Files not deleted: listening in progress")); return }
         val n = files(ctx).count { it.delete() }
         state.update { it.copy(lastWav = null) }
-        log("$n fichier(s) supprimé(s) du téléphone")
+        log(tr("$n fichier(s) supprimé(s) du téléphone", "$n file(s) deleted from the phone"))
     }
 
     /** Efface les fichiers non modifiés depuis [age] ms ; celui en cours d'écriture est donc épargné. */
@@ -133,7 +135,7 @@ object BoltEngine {
         val n = files(ctx).count { it.lastModified() in 1 until limit && it.delete() }
         if (n == 0) return
         state.update { s -> if (s.lastWav != null && !File(s.lastWav).exists()) s.copy(lastWav = null) else s }
-        log("$n ancien(s) fichier(s) supprimé(s) automatiquement")
+        log(tr("$n ancien(s) fichier(s) supprimé(s) automatiquement", "$n old file(s) deleted automatically"))
     }
 
     /** Finalise l'en-tête du WAV en cours pour qu'il soit lisible avant la fin de l'enregistrement. */
@@ -151,10 +153,10 @@ object BoltEngine {
      */
     fun start(ctx: Context, device: BluetoothDevice, opts: Options, onFinished: () -> Unit = {}) {
         stop()
-        if (!hasConnectPermission(ctx)) { log("ERR permission BLUETOOTH_CONNECT manquante"); onFinished(); return }
+        if (!hasConnectPermission(ctx)) { log(tr("ERR permission BLUETOOTH_CONNECT manquante", "ERR BLUETOOTH_CONNECT permission missing")); onFinished(); return }
         val c = Connection(ctx.applicationContext, device, opts, onFinished)
         conn = c
-        state.update { UiState(status = "Connexion…", running = true, lastWav = it.lastWav, wantVoice = opts.openVoiceChannel) }
+        state.update { UiState(status = tr("Connexion…", "Connecting…"), running = true, lastWav = it.lastWav, wantVoice = opts.openVoiceChannel) }
         c.start(closing)
     }
 
@@ -162,7 +164,7 @@ object BoltEngine {
     fun stop() {
         conn?.let { closing = it.stop() }
         conn = null
-        state.update { it.copy(status = "Déconnecté", running = false, controlUp = false, voiceUp = false, answered = false, streaming = false, a2dp = null, handsFree = null) }
+        state.update { it.copy(status = "", running = false, controlUp = false, voiceUp = false, answered = false, streaming = false, a2dp = null, handsFree = null) }
     }
 
     /**
@@ -170,16 +172,16 @@ object BoltEngine {
      * Refusé tant que le Bolt n'a pas répondu à la lecture, qui prouve que ce message est bien compris.
      */
     fun writeAudioProfiles(on: Boolean) {
-        if (state.value.handsFree == null) { log("REFUSÉ, rien n'a été envoyé : lire d'abord les profils audio"); return }
-        log("RÉGLAGE : ${if (on) "activation" else "désactivation"} de la musique et du mains-libres. Le Bolt va redémarrer")
-        conn?.send(false, BoltEvents.writeAudioProfiles(on)) ?: log("ERR envoi : non connecté")
+        if (state.value.handsFree == null) { log(tr("REFUSÉ, rien n'a été envoyé : lire d'abord les profils audio", "REFUSED, nothing was sent: read the audio profiles first")); return }
+        log(tr("RÉGLAGE : ${if (on) "activation" else "désactivation"} de la musique et du mains-libres. Le Bolt va redémarrer", "SETTING: turning music and hands-free ${if (on) "on" else "off"}. The Bolt will restart"))
+        conn?.send(false, BoltEvents.writeAudioProfiles(on)) ?: log(tr("ERR envoi : non connecté", "ERR send: not connected"))
     }
 
     /** Essai : demande au Bolt d'ouvrir l'assistant du téléphone, ou annule la demande précédente. Rien de permanent. */
     fun phoneAssistant() {
-        if (state.value.streaming) { log("REFUSÉ, rien n'a été envoyé : écoute en cours"); return }
-        val c = conn ?: run { log("ERR envoi : non connecté"); return }
-        log("ESSAI assistant du téléphone : demande au Bolt")
+        if (state.value.streaming) { log(tr("REFUSÉ, rien n'a été envoyé : écoute en cours", "REFUSED, nothing was sent: listening in progress")); return }
+        val c = conn ?: run { log(tr("ERR envoi : non connecté", "ERR send: not connected")); return }
+        log(tr("ESSAI assistant du téléphone : demande au Bolt", "TEST phone assistant: asking the Bolt"))
         c.send(false, BoltEvents.PHONE_ASSISTANT)
     }
 
@@ -188,8 +190,8 @@ object BoltEngine {
      * incomplets, voir [RawGuard].
      */
     fun sendRaw(onVoice: Boolean, bytes: ByteArray) {
-        RawGuard.refusal(bytes)?.let { log("REFUSÉ, rien n'a été envoyé : $it"); return }
-        conn?.send(onVoice, bytes) ?: log("ERR envoi : non connecté")
+        RawGuard.refusal(bytes)?.let { log(tr("REFUSÉ, rien n'a été envoyé : $it", "REFUSED, nothing was sent: $it")); return }
+        conn?.send(onVoice, bytes) ?: log(tr("ERR envoi : non connecté", "ERR send: not connected"))
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -222,7 +224,7 @@ object BoltEngine {
             if (terminated) return
             closeFiles()
             refused = !acceptVoice(params)
-            if (refused) { log("Micro coupé : voix ignorée"); sendRaw(false, Handshake.MIC_STOP); return }
+            if (refused) { log(tr("Micro coupé : voix ignorée", "Microphone muted: voice ignored")); sendRaw(false, Handshake.MIC_STOP); return }
             val test = testSink
             target = test ?: externalSink
             if (enabled && test == null) try {
@@ -234,7 +236,7 @@ object BoltEngine {
                 sbc = FileOutputStream(File(dir, "$name.sbc"))
                 wav = StreamingWav(wavFile, params.sampleRate)
                 update { it.copy(lastWav = wavFile.absolutePath) }
-                log("Enregistrement : ${wavFile.name}")
+                log(tr("Enregistrement : ${wavFile.name}", "Recording: ${wavFile.name}"))
             } catch (e: IOException) { fail(e) }
             update { it.copy(streaming = true) }
             target?.onVoiceStart(params)
@@ -265,7 +267,7 @@ object BoltEngine {
         /** Fin définitive : aucune trame tardive ne rouvrira de fichier. */
         @Synchronized fun terminate() { terminated = true; closeFiles() }
 
-        private fun fail(e: IOException) { log("ERR enregistrement interrompu : ${e.message}"); closeFiles() }
+        private fun fail(e: IOException) { log(tr("ERR enregistrement interrompu : ${e.message}", "ERR recording interrupted: ${e.message}")); closeFiles() }
 
         private fun closeFiles() {
             try { wav?.close() } catch (_: IOException) {}
@@ -299,24 +301,24 @@ object BoltEngine {
         /** Appelé pour chaque message du canal contrôle. */
         private fun onControl(m: BoltMessage) {
             if (m.group == 0x03 && m.command == 0x02 || m.group == 0x09 && m.command == 0x02) {
-                if (ready.count > 0) log("Poignée de main acceptée par le Bolt")
+                if (ready.count > 0) log(tr("Poignée de main acceptée par le Bolt", "Handshake accepted by the Bolt"))
                 ready.countDown()
                 update { it.copy(answered = true) }
             }
             BoltEvents.audioProfiles(m)?.let {
-                fun w(b: Boolean) = if (b) "ACTIVÉ" else "désactivé"
+                fun w(b: Boolean) = if (b) tr("ACTIVÉ", "ON") else tr("désactivé", "off")
                 update { s -> s.copy(a2dp = it.a2dp, handsFree = it.handsFree) }
-                log("PROFILS AUDIO du Bolt : musique (A2DP) ${w(it.a2dp)}, mains-libres (HFP) ${w(it.handsFree)}")
+                log(tr("PROFILS AUDIO du Bolt : musique (A2DP) ${w(it.a2dp)}, mains-libres (HFP) ${w(it.handsFree)}", "Bolt AUDIO PROFILES: music (A2DP) ${w(it.a2dp)}, hands-free (HFP) ${w(it.handsFree)}"))
             }
             BoltEvents.uptimeMs(m)?.let {
                 if (uptime.restarted(it, SystemClock.elapsedRealtime())) {
                     val at = SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date(System.currentTimeMillis() - it))
-                    log("ÉVÉNEMENT Bolt redémarré vers $at (contact coupé ou redémarrage spontané)")
+                    log(tr("ÉVÉNEMENT Bolt redémarré vers $at (contact coupé ou redémarrage spontané)", "EVENT Bolt restarted around $at (ignition off or spontaneous restart)"))
                 }
             }
-            BoltEvents.failure(m)?.let { log("ÉVÉNEMENT panne signalée par le Bolt : $it") }
+            BoltEvents.failure(m)?.let { log(tr("ÉVÉNEMENT panne signalée par le Bolt : $it", "EVENT fault reported by the Bolt: $it")) }
             val kind = BoltEvents.kind(m) ?: return
-            log("ÉVÉNEMENT ${kind.label}")
+            log(tr("ÉVÉNEMENT ${kind.label}", "EVENT ${kind.label}"))
             onGesture?.invoke(kind)
         }
 
@@ -345,17 +347,17 @@ object BoltEngine {
 
         /** Envoi en file, jamais sur le fil appelant. Le socket est figé ici : rien ne part sur une connexion suivante. */
         fun send(onVoice: Boolean, bytes: ByteArray) {
-            val s = (if (onVoice) voiceSock else ctrlSock) ?: run { log("ERR envoi : canal fermé"); return }
+            val s = (if (onVoice) voiceSock else ctrlSock) ?: run { log(tr("ERR envoi : canal fermé", "ERR send: channel closed")); return }
             try {
                 writer.execute {
                     try {
                         synchronized(writeLock) { s.outputStream.write(bytes); s.outputStream.flush() }
-                        log("TX ${if (onVoice) "voix" else "ctrl"} ${bytes.size} o : " + Hex.encode(bytes))
+                        log(tr("TX ${if (onVoice) "voix" else "ctrl"} ${bytes.size} o : ", "TX ${if (onVoice) "voice" else "ctrl"} ${bytes.size} B: ") + Hex.encode(bytes))
                         if (!onVoice && bytes.contentEquals(Handshake.MIC_STOP)) watchSilence()
                         if (!onVoice && bytes.contentEquals(Handshake.MIC_START)) silence?.cancel(false)
-                    } catch (e: IOException) { log("ERR envoi : ${e.message}") }
+                    } catch (e: IOException) { log(tr("ERR envoi : ${e.message}", "ERR send: ${e.message}")) }
                 }
-            } catch (_: RejectedExecutionException) { log("ERR envoi : connexion fermée") }
+            } catch (_: RejectedExecutionException) { log(tr("ERR envoi : connexion fermée", "ERR send: connection closed")) }
         }
 
         /** Après Micro OFF : termine le flux sur 700 ms de silence, même si le Bolt n'annonce pas la fin. */
@@ -366,7 +368,7 @@ object BoltEngine {
             var self: Future<*>? = null
             self = after(100, 100) {
                 if (p.endIfSilent(700, t0)) { (silence ?: self)?.cancel(false) }
-                else if (!warned && System.nanoTime() - t0 > 3_000_000_000L) { warned = true; log("ATTENTION : le son continue 3 s après Micro OFF") }
+                else if (!warned && System.nanoTime() - t0 > 3_000_000_000L) { warned = true; log(tr("ATTENTION : le son continue 3 s après Micro OFF", "WARNING: sound still arriving 3 s after Mic OFF")) }
             }
             silence = self
         }
@@ -380,14 +382,14 @@ object BoltEngine {
         private fun loop() {
             var attempt = 0
             var lastUp = 0L
-            var end = "Déconnecté"
+            var end = ""
             while (!stopped) {
                 val t0 = System.currentTimeMillis()
                 try { runOnce() }
-                catch (e: IOException) { log("ERR ${e.javaClass.simpleName} : ${e.message}") }
-                catch (e: SecurityException) { log("ERR permission refusée : ${e.message}"); end = "Android a refusé l'accès au Bluetooth"; break }
+                catch (e: IOException) { log(tr("ERR ${e.javaClass.simpleName} : ${e.message}", "ERR ${e.javaClass.simpleName}: ${e.message}")) }
+                catch (e: SecurityException) { log(tr("ERR permission refusée : ${e.message}", "ERR permission denied: ${e.message}")); end = tr("Android a refusé l'accès au Bluetooth", "Android denied access to Bluetooth"); break }
                 catch (_: InterruptedException) { break }
-                catch (e: RuntimeException) { log("ERR interne ${e.javaClass.simpleName} : ${e.message}") }
+                catch (e: RuntimeException) { log(tr("ERR interne ${e.javaClass.simpleName} : ${e.message}", "ERR internal ${e.javaClass.simpleName}: ${e.message}")) }
                 finally {
                     closeBoth()
                     update { it.copy(controlUp = false, voiceUp = false, answered = false, streaming = false, a2dp = null, handsFree = null) }
@@ -399,9 +401,9 @@ object BoltEngine {
                 wasUp = false
                 attempt++
                 // Jamais connecté : on renonce vite. Déjà connecté : on insiste, puis on espace les essais.
-                if (if (lastUp == 0L) attempt > 6 else now - lastUp > opts.giveUpMs) { log("Abandon : le Bolt ne répond plus"); end = "Le Bolt ne répond pas. Est-il allumé ?"; break }
-                log("Liaison perdue : nouvelle tentative $attempt")
-                update { it.copy(status = "Nouvelle tentative $attempt…") }
+                if (if (lastUp == 0L) attempt > 6 else now - lastUp > opts.giveUpMs) { log(tr("Abandon : le Bolt ne répond plus", "Giving up: the Bolt no longer responds")); end = tr("Le Bolt ne répond pas. Est-il allumé ?", "The Bolt isn't responding. Is it powered on?"); break }
+                log(tr("Liaison perdue : nouvelle tentative $attempt", "Link lost: new attempt $attempt"))
+                update { it.copy(status = tr("Nouvelle tentative $attempt…", "New attempt $attempt…")) }
                 val pause = if (attempt > 6) 15_000L else if (noReply) 1500L else 2500L
                 noReply = false
                 try { Thread.sleep(pause) } catch (_: InterruptedException) { break }
@@ -416,18 +418,18 @@ object BoltEngine {
             for (k in 1..3) {
                 val s = device.createRfcommSocketToServiceRecord(uuid)
                 synchronized(live) { live.add(s) }
-                if (stopped || !wanted()) { closeQuietly(s); throw IOException("arrêt demandé") }
+                if (stopped || !wanted()) { closeQuietly(s); throw IOException(tr("arrêt demandé", "stop requested")) }
                 // connect() peut bloquer plus de 25 s ; fermer le socket l'interrompt. Plus long s'il faut d'abord appairer.
                 val limit = if (device.bondState == BluetoothDevice.BOND_BONDED) 10L else 40L
-                val guard = after(limit * 1000) { log("Canal $label : pas de réponse en $limit s"); closeQuietly(s) }
-                try { s.connect(); guard?.cancel(false); log("Canal $label connecté (essai $k)"); return s } catch (e: IOException) {
+                val guard = after(limit * 1000) { log(tr("Canal $label : pas de réponse en $limit s", "Channel $label: no response within $limit s")); closeQuietly(s) }
+                try { s.connect(); guard?.cancel(false); log(tr("Canal $label connecté (essai $k)", "Channel $label connected (try $k)")); return s } catch (e: IOException) {
                     guard?.cancel(false)
-                    last = e; closeQuietly(s); log("Canal $label : essai $k/3 échoué (${e.message})")
+                    last = e; closeQuietly(s); log(tr("Canal $label : essai $k/3 échoué (${e.message})", "Channel $label: try $k/3 failed (${e.message})"))
                     if (stopped || !wanted()) throw e
                     if (k < 3) Thread.sleep(1200)
                 }
             }
-            throw last ?: IOException("connexion impossible")
+            throw last ?: IOException(tr("connexion impossible", "unable to connect"))
         }
 
         private fun runOnce() {
@@ -435,10 +437,10 @@ object BoltEngine {
             val gate = CountDownLatch(1)
             ready = gate
             protocol = p
-            val ctrl = open(CONTROL, "contrôle") { true }
+            val ctrl = open(CONTROL, tr("contrôle", "control")) { true }
             ctrlSock = ctrl
             if (stopped) return
-            update { it.copy(status = "Contrôle connecté", controlUp = true) }
+            update { it.copy(status = tr("Contrôle connecté", "Control connected"), controlUp = true) }
 
             // Un seul fil « voix » par connexion ; il ouvre la voix PUIS envoie la poignée de main, car le Bolt jette ses
             // réponses tant que les deux canaux ne sont pas ouverts. La lecture du contrôle, elle, démarre tout de suite.
@@ -447,7 +449,7 @@ object BoltEngine {
                 val buf = ByteArray(2048)
                 while (!stopped) {
                     val n = ctrl.inputStream.read(buf)
-                    if (n < 0) { log("Canal contrôle fermé par le Bolt"); break }
+                    if (n < 0) { log(tr("Canal contrôle fermé par le Bolt", "Control channel closed by the Bolt")); break }
                     p.onControlBytes(buf, 0, n)
                 }
             } finally {
@@ -459,10 +461,10 @@ object BoltEngine {
 
         /** Renvoie faux en mode observation (rien n'est envoyé). */
         private fun sendHandshake(ctrl: BluetoothSocket): Boolean {
-            if (!opts.sendHandshake) { log("Mode observation : aucune donnée envoyée"); return false }
+            if (!opts.sendHandshake) { log(tr("Mode observation : aucune donnée envoyée", "Observation mode: no data sent")); return false }
             for (b in Handshake.sequence()) {
                 synchronized(writeLock) { ctrl.outputStream.write(b); ctrl.outputStream.flush() }
-                log("TX ctrl handshake ${b.size} o : " + Hex.encode(b))
+                log(tr("TX ctrl handshake ${b.size} o : ", "TX ctrl handshake ${b.size} B: ") + Hex.encode(b))
                 Thread.sleep(30)
             }
             return true
@@ -471,20 +473,20 @@ object BoltEngine {
         private fun voiceOnce(ctrl: BluetoothSocket, p: BoltProtocol, gate: CountDownLatch) {
             try {
                 if (!opts.openVoiceChannel) {
-                    log("ATTENTION : canal voix désactivé. Le Bolt n'envoie rien, pas même ses réponses, tant que les deux canaux ne sont pas ouverts")
+                    log(tr("ATTENTION : canal voix désactivé. Le Bolt n'envoie rien, pas même ses réponses, tant que les deux canaux ne sont pas ouverts", "WARNING: voice channel disabled. The Bolt sends nothing, not even its replies, until both channels are open"))
                     sendHandshake(ctrl)
                     return
                 }
                 if (stopped || ctrlSock !== ctrl) return
-                val s = open(VOICE, "voix") { ctrlSock === ctrl }
+                val s = open(VOICE, tr("voix", "voice")) { ctrlSock === ctrl }
                 if (stopped || ctrlSock !== ctrl) { closeQuietly(s); return }
                 voiceSock = s
                 if (stopped || ctrlSock !== ctrl) { closeQuietly(s); return }   // fermeture survenue entre-temps
                 wasUp = true
-                update { it.copy(voiceUp = true, status = "Connecté (contrôle + voix)") }
+                update { it.copy(voiceUp = true, status = tr("Connecté (contrôle + voix)", "Connected (control + voice)")) }
                 if (sendHandshake(ctrl)) after(3000) {
                     if (gate.count == 0L || stopped || ctrlSock !== ctrl) return@after
-                    log("Pas de réponse à la poignée de main en 3 s : on ferme tout et on recommence")
+                    log(tr("Pas de réponse à la poignée de main en 3 s : on ferme tout et on recommence", "No reply to the handshake within 3 s: closing everything and starting over"))
                     noReply = true
                     closeBoth()
                 }
@@ -494,14 +496,14 @@ object BoltEngine {
                     if (n < 0) break
                     p.onVoiceBytes(buf, 0, n)
                 }
-            } catch (e: IOException) { if (!stopped) log("Canal voix : ${e.message}") }
-            catch (e: SecurityException) { log("ERR permission : ${e.message}") }
+            } catch (e: IOException) { if (!stopped) log(tr("Canal voix : ${e.message}", "Voice channel: ${e.message}")) }
+            catch (e: SecurityException) { log(tr("ERR permission : ${e.message}", "ERR permission: ${e.message}")) }
             catch (_: InterruptedException) {}
-            catch (e: RuntimeException) { log("ERR interne voix ${e.javaClass.simpleName} : ${e.message}") }
+            catch (e: RuntimeException) { log(tr("ERR interne voix ${e.javaClass.simpleName} : ${e.message}", "ERR internal voice ${e.javaClass.simpleName}: ${e.message}")) }
             finally {
                 p.onVoiceClosed()
                 if (opts.openVoiceChannel && !stopped && ctrlSock === ctrl) {
-                    log("Canal voix perdu : on relance la liaison complète")
+                    log(tr("Canal voix perdu : on relance la liaison complète", "Voice channel lost: restarting the whole link"))
                     closeQuietly(ctrl)
                 }
             }

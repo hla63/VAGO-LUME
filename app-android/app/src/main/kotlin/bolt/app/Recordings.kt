@@ -1,12 +1,13 @@
 package bolt.app
 
 import android.content.Context
+import bolt.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Durée de conservation des sons, journaux et bilans gardés par l'appli. */
 object Recordings {
     /** Délais proposés, en jours ; 0 = jamais d'effacement automatique. */
-    val CHOICES = listOf(1 to "Après 1 jour", 7 to "Après 7 jours", 30 to "Après 30 jours", 0 to "Jamais")
+    val CHOICES get() = listOf(1 to tr("Après 1 jour", "After 1 day"), 7 to tr("Après 7 jours", "After 7 days"), 30 to tr("Après 30 jours", "After 30 days"), 0 to tr("Jamais", "Never"))
     private const val DEFAULT = 7
     val days = MutableStateFlow(DEFAULT)
 

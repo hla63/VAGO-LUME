@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Une appli qui redonne une utilité à l'Anker Roav Bolt (R5360) : dis « OK Google » ou maintiens son bouton, pose ta question, et Gemini répond à voix haute.
+Une appli qui redonne une utilité à l'Anker Roav Bolt (R5360) : dis « OK Google » ou maintiens son bouton, pose ta question, et Gemini répond à voix haute. L'appli est en français si le téléphone est en français, en anglais sinon.
 
 Projet personnel, sans lien avec Anker ni Google.
 
@@ -46,5 +46,6 @@ Ouvrir ce dossier dans Android Studio avec le SDK 35, ou lancer `./gradlew :app:
 
 - `core` : protocole du Bolt, décodeur audio SBC, session Gemini. Sans dépendance à Android.
 - `app` : écrans, Bluetooth, son.
+- Chaque texte est écrit `tr("français", "English")` (voir `core/.../Lang.kt`). Pour essayer l'autre langue, change celle de l'appli dans les réglages d'Android (Android 13 ou plus).
 
 Le protocole vient de l'observation des échanges Bluetooth et de la lecture d'une sauvegarde du firmware du Bolt. L'appli bloque les messages de mise à jour du firmware (groupe 2) et les réglages permanents connus dans son outil d'envoi libre.

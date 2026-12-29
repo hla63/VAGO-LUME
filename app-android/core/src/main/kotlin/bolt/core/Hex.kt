@@ -17,11 +17,11 @@ object Hex {
     /** Accepte des espaces, des ':' et des préfixes "0x". Lève IllegalArgumentException si invalide. */
     fun decode(s: String): ByteArray {
         val clean = s.replace("0x", "", ignoreCase = true).filter { !it.isWhitespace() && it != ':' && it != ',' }
-        require(clean.length % 2 == 0) { "nombre impair de chiffres hexadécimaux" }
+        require(clean.length % 2 == 0) { tr("nombre impair de chiffres hexadécimaux", "odd number of hexadecimal digits") }
         return ByteArray(clean.length / 2) { i ->
             val hi = Character.digit(clean[2 * i], 16)
             val lo = Character.digit(clean[2 * i + 1], 16)
-            require(hi >= 0 && lo >= 0) { "caractère non hexadécimal" }
+            require(hi >= 0 && lo >= 0) { tr("caractère non hexadécimal", "not a hexadecimal character") }
             ((hi shl 4) or lo).toByte()
         }
     }

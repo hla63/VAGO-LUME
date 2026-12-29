@@ -2,7 +2,7 @@
 
 [Français](README.fr.md)
 
-An app that makes the Anker Roav Bolt (R5360) useful again: say "OK Google" or hold its button, ask a question, and Gemini answers aloud. The interface is in French.
+An app that makes the Anker Roav Bolt (R5360) useful again: say "OK Google" or hold its button, ask a question, and Gemini answers aloud. The app is in English, or in French on a phone set to French.
 
 Personal project, not affiliated with Anker or Google.
 
@@ -12,7 +12,7 @@ Personal project, not affiliated with Anker or Google.
 - Sends your question to Gemini and plays the answer.
 - Bolt button: hold for 0.5 s to talk, one press to silence Gemini, two presses to mute or unmute the microphone.
 - Drives the Bolt's lights and sounds.
-- **Développement** tab: log, step-by-step test, diagnostic tools.
+- **Developer** tab: log, step-by-step test, diagnostic tools.
 
 This is a limited version: it cannot place calls, start navigation, control music, or read your messages, contacts, calendar or location, and it does not ask for those permissions.
 
@@ -22,11 +22,11 @@ You need Android 12 or later, the Bolt, and an API key from [Google AI Studio](h
 
 1. Install the APK from the [Releases page](../../../releases), or build it (see below).
 2. Pair the Bolt in the phone's Bluetooth settings.
-3. In the app, allow Bluetooth. In **Réglages** (Settings), choose the Bolt, turn on **Répondre avec Gemini** and paste the key.
+3. In the app, allow Bluetooth. In **Settings**, choose the Bolt, turn on **Answer with Gemini** and paste the key.
 4. For the phone's **Google** app, remove the "Nearby devices" permission. Otherwise it takes over the connection to the Bolt.
-5. With the car parked, run **Développement > Diagnostic > Lancer le test**.
+5. With the car parked, run **Developer > Diagnostics > Start the test**.
 
-**No sound from the jack?** On the Bolt used for this project, music and hands-free were disabled. **Outils avancés** (Advanced tools) can enable them. This is a **permanent setting written to the Bolt**, which then restarts.
+**No sound from the jack?** On the Bolt used for this project, music and hands-free were disabled. **Advanced tools** can enable them. This is a **permanent setting written to the Bolt**, which then restarts.
 
 Do not hold the button for 12 seconds: that resets the Bolt.
 
@@ -46,5 +46,6 @@ Open this folder in Android Studio with SDK 35, or run `./gradlew :app:assembleD
 
 - `core`: Bolt protocol, SBC audio decoder, Gemini session. No Android dependency.
 - `app`: screens, Bluetooth, audio.
+- Every text is written as `tr("français", "English")` (see `core/.../Lang.kt`). To test the other language, change the app's language in the Android settings (Android 13 or later).
 
 The protocol comes from observing Bluetooth traffic and reading a backup of the Bolt's firmware. The app blocks firmware update messages (group 2) and known permanent settings in its free-form sending tool.

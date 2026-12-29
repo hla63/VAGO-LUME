@@ -49,6 +49,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import bolt.core.Handshake
+import bolt.core.tr
 import java.io.File
 import java.io.IOException
 
@@ -70,21 +71,21 @@ internal fun share(ctx: Context, f: File, mime: String) {
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    ctx.startActivity(Intent.createChooser(i, "Partager").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    ctx.startActivity(Intent.createChooser(i, tr("Partager", "Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 @SuppressLint("MissingPermission")
 internal fun pairedDevices(ctx: Context): Pair<List<Paired>, String> {
-    if (!BoltEngine.hasConnectPermission(ctx)) return Pair(emptyList(), "Autorisation « Appareils à proximité » refusée.")
+    if (!BoltEngine.hasConnectPermission(ctx)) return Pair(emptyList(), tr("Autorisation « Appareils à proximité » refusée.", "“Nearby devices” permission denied."))
     val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        ?: return Pair(emptyList(), "Bluetooth indisponible sur ce téléphone.")
-    if (!adapter.isEnabled) return Pair(emptyList(), "Le Bluetooth est coupé : active-le puis touche Actualiser.")
+        ?: return Pair(emptyList(), tr("Bluetooth indisponible sur ce téléphone.", "Bluetooth is unavailable on this phone."))
+    if (!adapter.isEnabled) return Pair(emptyList(), tr("Le Bluetooth est coupé : active-le puis touche Actualiser.", "Bluetooth is off: turn it on, then tap Refresh."))
     return try {
         // Le Bolt en premier s'il est reconnu à son nom
-        val l = adapter.bondedDevices.orEmpty().map { Paired(it.name ?: "Appareil sans nom", it.address) }
+        val l = adapter.bondedDevices.orEmpty().map { Paired(it.name ?: tr("Appareil sans nom", "Unnamed device"), it.address) }
             .sortedWith(compareBy<Paired>({ !it.name.contains("bolt", ignoreCase = true) }, { it.name }))
-        Pair(l, if (l.isEmpty()) "Android ne renvoie aucun appareil appairé." else "${l.size} appareil(s) appairé(s)")
-    } catch (e: SecurityException) { Pair(emptyList(), "Refusé par Android : ${e.message}") }
+        Pair(l, if (l.isEmpty()) tr("Android ne renvoie aucun appareil appairé.", "Android returns no paired devices.") else tr("${l.size} appareil(s) appairé(s)", "${l.size} paired device(s)"))
+    } catch (e: SecurityException) { Pair(emptyList(), tr("Refusé par Android : ${e.message}", "Denied by Android: ${e.message}")) }
 }
 
 /** Appareil appairé, lu une fois : chaque lecture du nom interroge le service Bluetooth. */
@@ -97,8 +98,10 @@ internal data class ConnectOptions(
     val address: String? get() = selected ?: manual.takeIf { it.length == 17 }
 }
 
-internal enum class Tab(val label: String, val icon: Int) {
-    HOME("Bolt", R.drawable.ic_bolt), SETTINGS("Réglages", R.drawable.ic_settings), HELP("Aide", R.drawable.ic_help), DEV("Développement", R.drawable.ic_dev)
+internal enum class Tab(private val fr: String, private val en: String, val icon: Int) {
+    HOME("Bolt", "Bolt", R.drawable.ic_bolt), SETTINGS("Réglages", "Settings", R.drawable.ic_settings), HELP("Aide", "Help", R.drawable.ic_help), DEV("Développement", "Developer", R.drawable.ic_dev);
+
+    val label get() = tr(fr, en)
 }
 
 /** Un peu plus serré que d'ordinaire : « Développement » doit tenir dans le quart de la largeur. */
@@ -204,14 +207,14 @@ private fun HomeTab(opts: ConnectOptions, granted: Boolean, bluetoothProblem: St
         HomeState(
             phase = p,
             detail = when (p) {
-                Phase.OFF -> if (bluetoothProblem != null) bluetoothProblem else if (st.status != "Déconnecté") st.status
-                    else if (AutoConnect.enabled(ctx) && opts.selected != null) "Se connecte dès que le Bolt s'allume" else "Mets le contact, puis connecte le Bolt"
+                Phase.OFF -> if (bluetoothProblem != null) bluetoothProblem else if (st.status.isNotEmpty()) st.status
+                    else if (AutoConnect.enabled(ctx) && opts.selected != null) tr("Se connecte dès que le Bolt s'allume", "Connects as soon as the Bolt powers on") else tr("Mets le contact, puis connecte le Bolt", "Turn on the ignition, then connect the Bolt")
                 Phase.CONNECTING -> st.status
-                Phase.IDLE -> "Dis « OK Google » ou maintiens le bouton"
-                Phase.MUTED -> "« OK Google » est ignoré"
-                Phase.LISTENING -> "Pose ta question"
-                Phase.THINKING -> "Un instant"
-                Phase.SPEAKING -> "Un appui sur le Bolt le fait taire"
+                Phase.IDLE -> tr("Dis « OK Google » ou maintiens le bouton", "Say “OK Google” or hold the button")
+                Phase.MUTED -> tr("« OK Google » est ignoré", "“OK Google” is ignored")
+                Phase.LISTENING -> tr("Pose ta question", "Ask your question")
+                Phase.THINKING -> tr("Un instant", "One moment")
+                Phase.SPEAKING -> tr("Un appui sur le Bolt le fait taire", "Press the Bolt once to silence it")
                 Phase.ERROR -> talk.status
             },
             granted = granted, hasDevice = opts.address != null, controlUp = st.controlUp, geminiReady = gem.enabled && gem.hasKey,
@@ -233,11 +236,12 @@ private fun LogTab() {
     val st by BoltEngine.state.collectAsState()
     val logs by BoltEngine.logLines.collectAsState()
     LogScreen(
-        logs, "${st.status} · contrôle ${if (st.controlUp) "✓" else "–"} · voix ${if (st.voiceUp) "✓" else "–"} · ${st.audioFrames} trames",
+        logs, st.status.ifEmpty { Phase.OFF.title } + tr(" · contrôle ", " · control ") + (if (st.controlUp) "✓" else "–") +
+            tr(" · voix ", " · voice ") + (if (st.voiceUp) "✓" else "–") + " · ${st.audioFrames} " + tr("trames", "frames"),
         canShareSound = st.lastWav != null,
         onShareLog = {
             try { share(ctx, BoltEngine.exportLog(ctx), "text/plain") }
-            catch (e: IOException) { BoltEngine.log("ERR export : ${e.message}") }
+            catch (e: IOException) { BoltEngine.log(tr("ERR export : ${e.message}", "ERR export: ${e.message}")) }
         },
         onShareSound = {
             BoltEngine.flushRecording()

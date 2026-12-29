@@ -13,28 +13,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import bolt.core.tr
 
 /** Onglet Aide : les gestes du bouton et des exemples de phrases. Aucun réglage ici. */
 @Composable
 internal fun HelpScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        Section("Bouton du Bolt") {
-            Line("Maintenir 0,5 s", "Parler à Gemini")
-            Line("Un appui", "Le faire taire")
-            Line("Deux appuis", "Couper ou rétablir le micro")
-            Line("En appel", "Un appui décroche ou raccroche, maintenir 0,5 s refuse")
-            Line("12 s, à éviter", "Réinitialise le Bolt et efface la sortie jack")
+        Section(tr("Bouton du Bolt", "Bolt button")) {
+            Line(tr("Maintenir 0,5 s", "Hold 0.5 s"), tr("Parler à Gemini", "Talk to Gemini"))
+            Line(tr("Un appui", "One press"), tr("Le faire taire", "Silence it"))
+            Line(tr("Deux appuis", "Two presses"), tr("Couper ou rétablir le micro", "Mute or unmute the microphone"))
+            Line(tr("En appel", "During a call"), tr("Un appui décroche ou raccroche, maintenir 0,5 s refuse", "One press answers or hangs up, holding for 0.5 s declines"))
+            Line(tr("12 s, à éviter", "12 s, avoid"), tr("Réinitialise le Bolt et efface la sortie jack", "Resets the Bolt and turns off the jack output"))
         }
-        Section("Ce que tu peux dire") {
-            Hint("Commence par « OK Google », ou maintiens le bouton 0,5 s.")
-            Line("Heure et date", "« Quelle heure est-il ? »")
-            Line("Question", "« Quelle est la hauteur de la tour Eiffel ? »")
-            Line("Calcul", "« Combien font 12 fois 8 ? »")
-            Line("Traduction", "« Comment dit-on bonjour en portugais ? »")
-            Hint("Après une réponse, tu peux poser une question de suite pendant 90 secondes.")
+        Section(tr("Ce que tu peux dire", "What you can say")) {
+            Hint(tr("Commence par « OK Google », ou maintiens le bouton 0,5 s.", "Start with “OK Google”, or hold the button for 0.5 s."))
+            Line(tr("Heure et date", "Time and date"), tr("« Quelle heure est-il ? »", "“What time is it?”"))
+            Line("Question", tr("« Quelle est la hauteur de la tour Eiffel ? »", "“How tall is the Eiffel Tower?”"))
+            Line(tr("Calcul", "Calculation"), tr("« Combien font 12 fois 8 ? »", "“What is 12 times 8?”"))
+            Line(tr("Traduction", "Translation"), tr("« Comment dit-on bonjour en portugais ? »", "“How do you say hello in Portuguese?”"))
+            Hint(tr("Après une réponse, tu peux poser une question de suite pendant 90 secondes.", "After an answer, you can ask a follow-up question for 90 seconds."))
         }
-        Section("En cas de problème") {
-            Hint("Le test guidé vérifie chaque fonction et prépare un bilan à envoyer. Il est dans Développement > Diagnostic.")
+        Section(tr("En cas de problème", "If something goes wrong")) {
+            Hint(tr("Le test guidé vérifie chaque fonction et prépare un bilan à envoyer. Il est dans Développement > Diagnostic.", "The guided test checks each feature and prepares a report to send. It is in Developer > Diagnostics."))
         }
     }
 }

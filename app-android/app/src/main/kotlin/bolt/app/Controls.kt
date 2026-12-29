@@ -9,6 +9,7 @@ import bolt.core.BoltEvents
 import bolt.core.Gestures
 import bolt.core.Handshake
 import bolt.core.Led
+import bolt.core.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,8 +67,8 @@ object Controls {
             Action.MUTE -> setMuted(true)
             Action.UNMUTE -> setMuted(false)
             Action.NONE -> when {
-                k == BoltEvents.Kind.DOUBLE && inCall -> BoltEngine.log("Double appui ignoré pendant un appel")
-                k == BoltEvents.Kind.LONG && muted.value -> BoltEngine.log("Micro coupé : double appui pour le rétablir")
+                k == BoltEvents.Kind.DOUBLE && inCall -> BoltEngine.log(tr("Double appui ignoré pendant un appel", "Double press ignored during a call"))
+                k == BoltEvents.Kind.LONG && muted.value -> BoltEngine.log(tr("Micro coupé : double appui pour le rétablir", "Microphone muted: double press to unmute"))
             }
         }
     }
@@ -80,7 +81,7 @@ object Controls {
 
     fun setMuted(on: Boolean) {
         muted.value = on
-        BoltEngine.log(if (on) "Micro coupé : « OK Google » est ignoré" else "Micro rétabli")
+        BoltEngine.log(if (on) tr("Micro coupé : « OK Google » est ignoré", "Microphone muted: “OK Google” is ignored") else tr("Micro rétabli", "Microphone unmuted"))
         if (on && activity() != Activity(muted = true)) stopAll()
     }
 

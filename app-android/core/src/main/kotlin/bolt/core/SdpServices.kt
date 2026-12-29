@@ -4,15 +4,15 @@ import java.util.UUID
 
 /** Noms en clair des services Bluetooth classiques, et conclusion lisible sur ceux du Bolt. */
 object SdpServices {
-    private val SHORT = mapOf(
-        0x1101 to "Port série (SPP)",
-        0x1108 to "Casque (HSP)", 0x1131 to "Casque (HSP, côté casque)", 0x1112 to "Casque, passerelle (HSP AG)",
-        0x111E to "Mains-libres (HFP)", 0x111F to "Mains-libres, passerelle (HFP AG)",
-        0x110A to "Musique, source (A2DP)", 0x110B to "Musique, réception (A2DP)", 0x110D to "Musique (A2DP)",
-        0x110C to "Télécommande, cible (AVRCP)", 0x110E to "Télécommande (AVRCP)", 0x110F to "Télécommande, contrôleur (AVRCP)",
-        0x112E to "Répertoire, client (PBAP)", 0x112F to "Répertoire, serveur (PBAP)", 0x1130 to "Répertoire (PBAP)",
-        0x1200 to "Identification (PnP)", 0x1203 to "Audio générique",
-        0x1800 to "Accès générique (GAP)", 0x1801 to "Attributs génériques (GATT)"
+    private val SHORT get() = mapOf(
+        0x1101 to tr("Port série (SPP)", "Serial port (SPP)"),
+        0x1108 to tr("Casque (HSP)", "Headset (HSP)"), 0x1131 to tr("Casque (HSP, côté casque)", "Headset (HSP, headset side)"), 0x1112 to tr("Casque, passerelle (HSP AG)", "Headset, gateway (HSP AG)"),
+        0x111E to tr("Mains-libres (HFP)", "Hands-free (HFP)"), 0x111F to tr("Mains-libres, passerelle (HFP AG)", "Hands-free, gateway (HFP AG)"),
+        0x110A to tr("Musique, source (A2DP)", "Music, source (A2DP)"), 0x110B to tr("Musique, réception (A2DP)", "Music, sink (A2DP)"), 0x110D to tr("Musique (A2DP)", "Music (A2DP)"),
+        0x110C to tr("Télécommande, cible (AVRCP)", "Remote control, target (AVRCP)"), 0x110E to tr("Télécommande (AVRCP)", "Remote control (AVRCP)"), 0x110F to tr("Télécommande, contrôleur (AVRCP)", "Remote control, controller (AVRCP)"),
+        0x112E to tr("Répertoire, client (PBAP)", "Phone book, client (PBAP)"), 0x112F to tr("Répertoire, serveur (PBAP)", "Phone book, server (PBAP)"), 0x1130 to tr("Répertoire (PBAP)", "Phone book (PBAP)"),
+        0x1200 to "Identification (PnP)", 0x1203 to tr("Audio générique", "Generic audio"),
+        0x1800 to tr("Accès générique (GAP)", "Generic access (GAP)"), 0x1801 to tr("Attributs génériques (GATT)", "Generic attributes (GATT)")
     )
     private val CONTROL = UUID.fromString(Handshake.CONTROL_UUID)
     private val VOICE = UUID.fromString(Handshake.VOICE_UUID)
@@ -31,9 +31,9 @@ object SdpServices {
         UUID(java.lang.Long.reverseBytes(u.leastSignificantBits), java.lang.Long.reverseBytes(u.mostSignificantBits))
 
     fun name(u: UUID): String {
-        if (u == CONTROL || reversed(u) == CONTROL) return "AudioWear (contrôle)"
-        if (u == VOICE || reversed(u) == VOICE) return "AudioWear Voice (voix)"
-        val id = shortId(u) ?: return "inconnu"
+        if (u == CONTROL || reversed(u) == CONTROL) return tr("AudioWear (contrôle)", "AudioWear (control)")
+        if (u == VOICE || reversed(u) == VOICE) return tr("AudioWear Voice (voix)", "AudioWear Voice (voice)")
+        val id = shortId(u) ?: return tr("inconnu", "unknown")
         return SHORT[id] ?: "service 0x%04X".format(id)
     }
 
@@ -44,10 +44,10 @@ object SdpServices {
     /** Conclusion à n'établir que sur une réponse fraîche du Bolt, pas sur le cache d'Android. */
     fun conclusion(uuids: Collection<UUID>): List<String> {
         val ids = uuids.mapNotNull { shortId(it) }.toSet()
-        fun l(label: String, vararg id: Int) = "$label : " + if (id.any { it in ids }) "ANNONCÉ" else "non annoncé"
+        fun l(label: String, vararg id: Int) = tr("$label : ", "$label: ") + if (id.any { it in ids }) tr("ANNONCÉ", "ADVERTISED") else tr("non annoncé", "not advertised")
         return listOf(
-            l("Mains-libres (HFP)", 0x111E), l("Casque (HSP)", 0x1108, 0x1131),
-            l("Réception de musique (A2DP)", 0x110B), l("Répertoire (PBAP)", 0x112E, 0x112F, 0x1130)
+            l(tr("Mains-libres (HFP)", "Hands-free (HFP)"), 0x111E), l(tr("Casque (HSP)", "Headset (HSP)"), 0x1108, 0x1131),
+            l(tr("Réception de musique (A2DP)", "Music reception (A2DP)"), 0x110B), l(tr("Répertoire (PBAP)", "Phone book (PBAP)"), 0x112E, 0x112F, 0x1130)
         )
     }
 }

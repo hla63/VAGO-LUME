@@ -20,6 +20,8 @@ import bolt.core.LiveTransport
 import bolt.core.ReplyPlayer
 import bolt.core.VoiceParams
 import bolt.core.VoiceSink
+import bolt.core.appLocale
+import bolt.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -76,8 +78,8 @@ object Gemini {
 
     private fun now(): String {
         val z = java.time.ZonedDateTime.now()
-        return "Au début de cette conversation, il est " + z.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm, EEEE d MMMM yyyy", java.util.Locale.FRANCE)) +
-            " (fuseau ${z.zone.id}). Donne toujours l'heure locale, jamais l'heure UTC."
+        return tr("Au début de cette conversation, il est ", "At the start of this conversation, it is ") + z.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm, EEEE d MMMM yyyy", appLocale())) +
+            tr(" (fuseau ${z.zone.id}). Donne toujours l'heure locale, jamais l'heure UTC.", " (time zone ${z.zone.id}). Always give the local time, never UTC.")
     }
 
     /** Coupe la réponse ou annule la question. */
@@ -90,11 +92,11 @@ object Gemini {
 
     fun saveKey(ctx: Context, key: String) {
         val ok = KeyVault.write(ctx, key.trim())
-        change(ctx) { it.copy(hasKey = ok, enabled = ok || it.enabled, test = if (ok) "Clé enregistrée" else "Clé non enregistrée") }
+        change(ctx) { it.copy(hasKey = ok, enabled = ok || it.enabled, test = if (ok) tr("Clé enregistrée", "Key saved") else tr("Clé non enregistrée", "Key not saved")) }
         if (ok) test(ctx)
     }
 
-    fun deleteKey(ctx: Context) { KeyVault.clear(ctx); change(ctx) { it.copy(hasKey = false, enabled = false, test = "Clé effacée") } }
+    fun deleteKey(ctx: Context) { KeyVault.clear(ctx); change(ctx) { it.copy(hasKey = false, enabled = false, test = tr("Clé effacée", "Key deleted")) } }
 
     private fun change(ctx: Context, f: (GeminiSettings) -> GeminiSettings) {
         val s = f(settings.value)
@@ -139,7 +141,7 @@ object Gemini {
     fun test(ctx: Context) {
         val app = ctx.applicationContext
         val key = KeyVault.read(app) ?: return
-        settings.value = settings.value.copy(test = "Vérification…")
+        settings.value = settings.value.copy(test = tr("Vérification…", "Checking…"))
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         Thread({
             var models = emptyList<String>()
@@ -151,16 +153,16 @@ object Gemini {
                     val code = c.responseCode
                     if (code == 200) {
                         models = GeminiMessages.liveModels(c.inputStream.bufferedReader().use { it.readText() })
-                        if (models.isEmpty()) "Clé valide, mais aucun modèle vocal disponible" else "Clé valide"
-                    } else if (code == 400) "Clé refusée (400)" else "Refus : ${GeminiMessages.explain(code, "")} ($code)"
+                        if (models.isEmpty()) tr("Clé valide, mais aucun modèle vocal disponible", "Key valid, but no voice model available") else tr("Clé valide", "Key valid")
+                    } else if (code == 400) tr("Clé refusée (400)", "Key rejected (400)") else tr("Refus : ${GeminiMessages.explain(code, "")} ($code)", "Refused: ${GeminiMessages.explain(code, "")} ($code)")
                 } finally { c.disconnect() }
-            } catch (e: IOException) { "Pas de connexion : ${e.javaClass.simpleName}"
-            } catch (e: RuntimeException) { "Réponse illisible : ${e.javaClass.simpleName}" }
+            } catch (e: IOException) { tr("Pas de connexion : ${e.javaClass.simpleName}", "No connection: ${e.javaClass.simpleName}")
+            } catch (e: RuntimeException) { tr("Réponse illisible : ${e.javaClass.simpleName}", "Unreadable response: ${e.javaClass.simpleName}") }
             main.post {
                 val cur = settings.value
                 if (models.isNotEmpty() && cur.model !in models) setModel(app, models.first())
-                settings.value = settings.value.copy(test = msg + if (models.isEmpty()) "" else " · modèle ${settings.value.model}")
-                BoltEngine.log("GEMINI : $msg" + if (models.isEmpty()) "" else ", modèles vocaux : ${models.take(6).joinToString()}")
+                settings.value = settings.value.copy(test = msg + if (models.isEmpty()) "" else tr(" · modèle ${settings.value.model}", " · model ${settings.value.model}"))
+                BoltEngine.log(tr("GEMINI : $msg", "GEMINI: $msg") + if (models.isEmpty()) "" else tr(", modèles vocaux : ${models.take(6).joinToString()}", ", voice models: ${models.take(6).joinToString()}"))
             }
         }, "gemini-test").start()
     }
@@ -235,7 +237,7 @@ object Gemini {
                         is Release -> { flush(); idle(); return }
                     }
                 } catch (_: InterruptedException) { idle(); return
-                } catch (e: RuntimeException) { BoltEngine.log("ERR son : ${e.javaClass.simpleName} ${e.message}") }
+                } catch (e: RuntimeException) { BoltEngine.log(tr("ERR son : ${e.javaClass.simpleName} ${e.message}", "ERR sound: ${e.javaClass.simpleName} ${e.message}")) }
             }
         }
 
@@ -249,7 +251,7 @@ object Gemini {
                     val t = track ?: if (off == 0) create().also { track = it; it.play() } else return
                     t.write(b, off, b.size - off, AudioTrack.WRITE_NON_BLOCKING)
                 }
-                if (n < 0) { BoltEngine.log("ERR son : écriture refusée ($n)"); return }
+                if (n < 0) { BoltEngine.log(tr("ERR son : écriture refusée ($n)", "ERR sound: write refused ($n)")); return }
                 off += n
                 if (off < b.size) Thread.sleep(20)
             }
@@ -299,7 +301,7 @@ private object KeyVault {
             val out = c.doFinal(key.toByteArray())
             prefs(ctx).edit().putString("iv", Base64.encodeToString(c.iv, Base64.NO_WRAP)).putString("k", Base64.encodeToString(out, Base64.NO_WRAP)).apply()
             true
-        } catch (e: GeneralSecurityException) { BoltEngine.log("ERR clé non enregistrée : ${e.javaClass.simpleName}"); false }
+        } catch (e: GeneralSecurityException) { BoltEngine.log(tr("ERR clé non enregistrée : ${e.javaClass.simpleName}", "ERR key not saved: ${e.javaClass.simpleName}")); false }
     }
 
     fun read(ctx: Context): String? = try {
@@ -309,7 +311,7 @@ private object KeyVault {
             c.init(Cipher.DECRYPT_MODE, secret(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
             String(c.doFinal(Base64.decode(k, Base64.NO_WRAP)))
         }
-    } catch (e: GeneralSecurityException) { BoltEngine.log("ERR clé illisible, à ressaisir : ${e.javaClass.simpleName}"); null }
+    } catch (e: GeneralSecurityException) { BoltEngine.log(tr("ERR clé illisible, à ressaisir : ${e.javaClass.simpleName}", "ERR key unreadable, enter it again: ${e.javaClass.simpleName}")); null }
 
     fun clear(ctx: Context) { prefs(ctx).edit().clear().apply() }
 }

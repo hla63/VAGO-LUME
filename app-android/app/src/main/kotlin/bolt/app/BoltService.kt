@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.ServiceCompat
+import bolt.core.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,7 +61,7 @@ class BoltService : Service() {
                 val device = try { adapter?.getRemoteDevice(address) } catch (e: IllegalArgumentException) { null }
                 if (!auto && address != null && device != null) AutoConnect.remember(this, address)
                 if (device == null) {
-                    BoltEngine.log("ERR adresse Bluetooth invalide ou Bluetooth indisponible")
+                    BoltEngine.log(tr("ERR adresse Bluetooth invalide ou Bluetooth indisponible", "ERR invalid Bluetooth address or Bluetooth unavailable"))
                     finish()
                 } else if (auto && BoltEngine.state.value.running) {
                     // déjà connecté ou en cours : ne pas couper
@@ -98,7 +99,7 @@ class BoltService : Service() {
      */
     private fun goForeground(): Boolean = declare(notification(Controls.muted.value)).also {
         shown = it
-        if (!iconAllowed(this)) BoltEngine.log("ICÔNE : notifications de l'appli bloquées par Android, pas d'icône d'état")
+        if (!iconAllowed(this)) BoltEngine.log(tr("ICÔNE : notifications de l'appli bloquées par Android, pas d'icône d'état", "ICON: the app's notifications are blocked by Android, no status icon"))
     }
 
     /** Éclair dans la barre d'état, barré quand le micro est coupé. */
@@ -107,7 +108,7 @@ class BoltService : Service() {
         // Importance normale mais sans son ni vibration : Android peut cacher de la barre d'état l'icône d'une notification
         // d'importance basse, dite silencieuse. L'importance d'un canal existant ne se relève pas, d'où un nouveau canal.
         nm.deleteNotificationChannel("bolt_conn")
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Icône d'état du Bolt", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Icône d'état du Bolt", "Bolt status icon"), NotificationManager.IMPORTANCE_DEFAULT).apply {
             setSound(null, null); enableVibration(false); enableLights(false); setShowBadge(false)
         })
         val open = PendingIntent.getActivity(
@@ -116,7 +117,7 @@ class BoltService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setContentTitle("Bolt AudioWear")
-            .setContentText(if (muted) "Micro coupé, deux appuis pour le rétablir" else "Connexion Bluetooth active")
+            .setContentText(if (muted) tr("Micro coupé, deux appuis pour le rétablir", "Microphone muted, press twice to unmute") else tr("Connexion Bluetooth active", "Bluetooth connection active"))
             .setOnlyAlertOnce(true)
             .setSmallIcon(if (muted) R.drawable.ic_stat_bolt_off else R.drawable.ic_stat_bolt)
             .setContentIntent(open)
@@ -128,8 +129,8 @@ class BoltService : Service() {
     private fun declare(n: Notification): Boolean {
         return try {
             ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE); true
-        } catch (e: SecurityException) { BoltEngine.log("ERR service refusé (autorisation) : ${e.message}"); false
-        } catch (e: IllegalStateException) { BoltEngine.log("ERR service refusé par Android : ${e.message}"); false }
+        } catch (e: SecurityException) { BoltEngine.log(tr("ERR service refusé (autorisation) : ${e.message}", "ERR service refused (permission): ${e.message}")); false
+        } catch (e: IllegalStateException) { BoltEngine.log(tr("ERR service refusé par Android : ${e.message}", "ERR service refused by Android: ${e.message}")); false }
     }
 
     companion object {

@@ -11,12 +11,12 @@ object GeminiMessages {
     const val DEFAULT_MODEL = "gemini-live-1"
 
     fun instruction() =
-        "Tu es un assistant vocal utilisé en voiture, à travers un petit micro posé sur le tableau de bord. " +
-        "Réponds dans la langue de la personne, en français par défaut, en une à trois phrases courtes, faciles à écouter. " +
-        "La phrase peut commencer par la fin de « OK Google » : ignore ces mots. " +
-        "Tu ne peux ni téléphoner, ni envoyer ou lire un message, ni lancer la navigation, ni commander la musique, ni créer un rappel, " +
-        "et tu ne connais ni la position ni l'agenda de la personne : dis-le simplement si on te le demande. " +
-        "Si tu n'es pas sûr d'un fait ou s'il a pu changer, dis-le."
+        tr("Tu es un assistant vocal utilisé en voiture, à travers un petit micro posé sur le tableau de bord. ", "You are a voice assistant used in a car, through a small microphone placed on the dashboard. ") +
+        tr("Réponds dans la langue de la personne, en français par défaut, en une à trois phrases courtes, faciles à écouter. ", "Answer in the person's language, in English by default, in one to three short sentences that are easy to listen to. ") +
+        tr("La phrase peut commencer par la fin de « OK Google » : ignore ces mots. ", "The sentence may begin with the end of “OK Google”: ignore those words. ") +
+        tr("Tu ne peux ni téléphoner, ni envoyer ou lire un message, ni lancer la navigation, ni commander la musique, ni créer un rappel, ", "You cannot make phone calls, send or read messages, start navigation, control music or create reminders, ") +
+        tr("et tu ne connais ni la position ni l'agenda de la personne : dis-le simplement si on te le demande. ", "and you know neither the person's location nor their calendar: simply say so if asked. ") +
+        tr("Si tu n'es pas sûr d'un fait ou s'il a pu changer, dis-le.", "If you are not sure of a fact, or if it may have changed, say so.")
 
     /** [flat] : forme de secours, avec responseModalities directement dans setup, si le serveur refuse la première. */
     fun setup(model: String, instruction: String, search: Boolean, flat: Boolean,
@@ -51,7 +51,7 @@ object GeminiMessages {
     )
 
     fun parse(text: String): Server {
-        val root = Json.parse(text) as? Map<*, *> ?: throw IllegalArgumentException("objet attendu")
+        val root = Json.parse(text) as? Map<*, *> ?: throw IllegalArgumentException(tr("objet attendu", "object expected"))
         val c = root["serverContent"] as? Map<*, *>
         val parts = (c?.get("modelTurn") as? Map<*, *>)?.get("parts") as? List<*> ?: emptyList<Any?>()
         val audio = parts.mapNotNull { p ->
@@ -80,15 +80,18 @@ object GeminiMessages {
         return names.sortedBy { n -> best.indexOf(n).let { if (it < 0) best.size else it } }
     }
 
+    /** Vrai si le refus vient de la clé : changer la forme du message n'y ferait rien. */
+    fun badKey(code: Int, reason: String) = code == 401 || code == 403 || reason.lowercase().let { "api key" in it || "api_key" in it }
+
     /** Explication en clair d'une fermeture ou d'un refus. */
     fun explain(code: Int, reason: String): String {
         val r = reason.lowercase()
         return when {
-            "api key" in r || "api_key" in r || code == 401 || code == 403 -> "clé d'API refusée"
-            "quota" in r || "exhausted" in r || code == 429 -> "quota Gemini atteint"
-            "not found" in r || "not supported" in r || code == 404 -> "modèle introuvable pour cette clé"
-            code == 0 -> "pas de connexion Internet, ou connexion perdue"
-            else -> "connexion fermée par Gemini"
+            badKey(code, reason) -> tr("clé d'API refusée", "API key rejected")
+            "quota" in r || "exhausted" in r || code == 429 -> tr("quota Gemini atteint", "Gemini quota reached")
+            "not found" in r || "not supported" in r || code == 404 -> tr("modèle introuvable pour cette clé", "model not found for this key")
+            code == 0 -> tr("pas de connexion Internet, ou connexion perdue", "no Internet connection, or connection lost")
+            else -> tr("connexion fermée par Gemini", "connection closed by Gemini")
         }
     }
 }
@@ -114,7 +117,7 @@ interface ReplyPlayer {
     fun finish(then: () -> Unit)
 }
 
-data class GeminiState(val status: String = "Prêt", val busy: Boolean = false, val heard: String = "", val said: String = "",
+data class GeminiState(val status: String = tr("Prêt", "Ready"), val busy: Boolean = false, val heard: String = "", val said: String = "",
     val thinking: Boolean = false, val error: Boolean = false)
 
 /**
@@ -129,7 +132,7 @@ class GeminiBridge(
     private val search: Boolean = false,
     private val functions: List<Map<String, Any?>> = emptyList(),
     /** Exécute une action demandée par Gemini. Appelé sur le fil de la session ; doit être rapide. */
-    private val onTool: (String, Map<*, *>) -> ToolResult = { _, _ -> ToolResult.error("action inconnue") },
+    private val onTool: (String, Map<*, *>) -> ToolResult = { _, _ -> ToolResult.error(tr("action inconnue", "unknown action")) },
     private val instruction: () -> String = GeminiMessages::instruction,
     /** Ajouté à la consigne à chaque ouverture de session, par exemple la date et l'heure locales. */
     private val context: () -> String = { "" },
@@ -199,7 +202,7 @@ class GeminiBridge(
 
     private fun post(f: () -> Unit) {
         try {
-            exec.execute { try { f() } catch (e: Exception) { fail("erreur interne ${e.javaClass.simpleName} : ${e.message}") } }
+            exec.execute { try { f() } catch (e: Exception) { fail(tr("erreur interne ${e.javaClass.simpleName} : ${e.message}", "internal error ${e.javaClass.simpleName}: ${e.message}")) } }
         } catch (_: RejectedExecutionException) {}
     }
     private fun later(ms: Long, f: () -> Unit): Future<*>? =
@@ -220,10 +223,10 @@ class GeminiBridge(
             skip = if (hot) params.sampleRate * hotwordTrimMs / 1000 else 0
             fill = 0; pending.clear(); sentSamples = 0; peak = 0
             player.prepare()
-            show(GeminiState("Je t'écoute…", true))
+            show(GeminiState(tr("Je t'écoute…", "Listening…"), true))
             if (session == null) open()
             micTimer = later(maxMicMs) {
-                if (micOn) { log("GEMINI : ${maxMicMs / 1000} s d'écoute, on coupe le micro"); stopMic(); endInput() }
+                if (micOn) { log(tr("GEMINI : ${maxMicMs / 1000} s d'écoute, on coupe le micro", "GEMINI: ${maxMicMs / 1000} s of listening, closing the microphone")); stopMic(); endInput() }
             }
         }
     }
@@ -261,15 +264,15 @@ class GeminiBridge(
             // Micro coupé à la main : sans ce silence, le serveur ne voit pas la fin de la phrase et ne répond pas
             // (constaté le 24/12 : 2 questions sur 2 sans réponse).
             repeat(SILENCE_CHUNKS) { chunk.fill(0); fill = CHUNK; sendChunk() }
-            log("GEMINI : question envoyée, %.1f s, crête %d %%".format(sentSamples / 16000.0, peak * 100 / 32768))
+            log(tr("GEMINI : question envoyée, %.1f s, crête %d %%", "GEMINI: question sent, %.1f s, peak %d%%").format(sentSamples / 16000.0, peak * 100 / 32768))
         }
         val s = session ?: return
         if (s.ready) s.transport?.send(GeminiMessages.audioEnd()) else endPending = true
         if (waiting) {
-            show(st.copy(status = "Gemini réfléchit…", thinking = true))
+            show(st.copy(status = tr("Gemini réfléchit…", "Gemini is thinking…"), thinking = true))
             replyTimer = later(replyMs) { if (waiting && !micOn) {
-                log("GEMINI : paroles reconnues avant l'abandon : ${st.heard.length} caractères")
-                fail("aucune réponse. La question était-elle audible ?")
+                log(tr("GEMINI : paroles reconnues avant l'abandon : ${st.heard.length} caractères", "GEMINI: words recognized before giving up: ${st.heard.length} characters"))
+                fail(tr("aucune réponse. La question était-elle audible ?", "no answer. Was the question audible?"))
             } }
         }
     }
@@ -281,17 +284,17 @@ class GeminiBridge(
         val s = Session()
         session = s
         openTimer?.cancel(false)
-        openTimer = later(openMs) { if (session === s && !s.ready) fail("connexion à Gemini trop longue") }
+        openTimer = later(openMs) { if (session === s && !s.ready) fail(tr("connexion à Gemini trop longue", "connecting to Gemini took too long")) }
         s.transport = connect(s)
     }
 
     private fun receive(text: String) {
-        val m = try { GeminiMessages.parse(text) } catch (e: Exception) { log("GEMINI : message illisible (${text.length} car.)"); return }
+        val m = try { GeminiMessages.parse(text) } catch (e: Exception) { log(tr("GEMINI : message illisible (${text.length} car.)", "GEMINI: unreadable message (${text.length} chars)")); return }
         val s = session ?: return
         if (m.ready && !s.ready) {
             s.ready = true
             openTimer?.cancel(false)
-            log("GEMINI : session ouverte ($model)")
+            log(tr("GEMINI : session ouverte ($model)", "GEMINI: session opened ($model)"))
             while (pending.isNotEmpty()) s.transport?.send(GeminiMessages.audio(pending.removeFirst()))
             if (endPending) { endPending = false; s.transport?.send(GeminiMessages.audioEnd()) }
         }
@@ -304,8 +307,8 @@ class GeminiBridge(
                 if (waiting) {
                     waiting = false; acted = false
                     replyTimer?.cancel(false)
-                    log("GEMINI : réponse reçue")
-                    show(st.copy(status = "Gemini répond", thinking = false))
+                    log(tr("GEMINI : réponse reçue", "GEMINI: answer received"))
+                    show(st.copy(status = tr("Gemini répond", "Gemini is answering"), thinking = false))
                     if (micOn) { stopMic(); endInput() }
                 }
                 replying = true
@@ -314,7 +317,7 @@ class GeminiBridge(
         }
         if (m.calls.isNotEmpty()) act(s, m.calls)
         if (m.generated || m.turnDone) {
-            if (replying && !waiting) { player.finish(takeAfter()); concluded = doneTools.isNotEmpty(); rest("Prêt") }
+            if (replying && !waiting) { player.finish(takeAfter()); concluded = doneTools.isNotEmpty(); rest(tr("Prêt", "Ready")) }
             else if (acted && !searching && m.turnDone) { replyTimer?.cancel(false); replyTimer = later(quietMs) { settle() } }
             replying = false; discard = false
         }
@@ -323,8 +326,8 @@ class GeminiBridge(
         if (st.busy && !micOn && !waiting) {
             replyTimer?.cancel(false)
             replyTimer = later(replyMs) { if (st.busy && !micOn && !waiting) {
-                log("GEMINI : la réponse ne se termine pas, on rend la main")
-                replying = false; discard = false; after.clear(); player.finish(); rest("Prêt")
+                log(tr("GEMINI : la réponse ne se termine pas, on rend la main", "GEMINI: the answer doesn't end, handing back control"))
+                replying = false; discard = false; after.clear(); player.finish(); rest(tr("Prêt", "Ready"))
             } }
         }
     }
@@ -333,14 +336,14 @@ class GeminiBridge(
     private fun act(s: Session, calls: List<GeminiMessages.Call>) {
         toolCalls += calls.size
         if (concluded && calls.all { it.name in doneTools } || toolCalls > MAX_CALLS) {
-            log("GEMINI : action répétée, ignorée")
+            log(tr("GEMINI : action répétée, ignorée", "GEMINI: repeated action, ignored"))
             s.transport?.send(GeminiMessages.toolResponse(calls.map { it to DONE }))
             discard = true
-            if (toolCalls > MAX_CALLS) { log("GEMINI : répétitions en boucle, session fermée"); closeSession(); discard = false; if (waiting) { acted = true; settle() } }
+            if (toolCalls > MAX_CALLS) { log(tr("GEMINI : répétitions en boucle, session fermée", "GEMINI: endless repetition, session closed")); closeSession(); discard = false; if (waiting) { acted = true; settle() } }
             return
         }
         if (discard) {      // l'utilisateur vient de couper : ne plus rien lancer
-            s.transport?.send(GeminiMessages.toolResponse(calls.map { it to mapOf("erreur" to "annulé par la personne") }))
+            s.transport?.send(GeminiMessages.toolResponse(calls.map { it to mapOf(tr("erreur", "error") to tr("annulé par la personne", "canceled by the person")) }))
             return
         }
         idleTimer?.cancel(false); replyTimer?.cancel(false)
@@ -350,12 +353,12 @@ class GeminiBridge(
         show(st.copy(status = "Action…", busy = true, thinking = true))
         val lookups = HashMap<GeminiMessages.Call, () -> Map<String, Any?>>()
         val answers = calls.map { c ->
-            if (c.name in doneTools) { log("GEMINI : action ${c.name} répétée, ignorée"); return@map c to DONE }
-            val r = try { onTool(c.name, c.args) } catch (e: Exception) { log("ERR action ${c.name} : ${e.javaClass.simpleName}"); ToolResult.error("échec sur le téléphone") }
+            if (c.name in doneTools) { log(tr("GEMINI : action ${c.name} répétée, ignorée", "GEMINI: action ${c.name} repeated, ignored")); return@map c to DONE }
+            val r = try { onTool(c.name, c.args) } catch (e: Exception) { log(tr("ERR action ${c.name} : ${e.javaClass.simpleName}", "ERR action ${c.name}: ${e.javaClass.simpleName}")); ToolResult.error(tr("échec sur le téléphone", "failed on the phone")) }
             r.lookup?.let { lookups[c] = it; return@map c to r.response }
-            log("GEMINI : action ${c.name}, ${if ("erreur" in r.response) "refusée" else "acceptée"}")
+            log(tr("GEMINI : action ${c.name}, ${if ("erreur" in r.response) "refusée" else "acceptée"}", "GEMINI: action ${c.name}, ${if ("erreur" in r.response) "refused" else "accepted"}"))
             r.after?.let(after::add)
-            if ("erreur" !in r.response) doneTools.add(c.name)
+            if (tr("erreur", "error") !in r.response) doneTools.add(c.name)
             c to r.response
         }
         if (lookups.isEmpty()) {
@@ -371,15 +374,15 @@ class GeminiBridge(
         Thread({
             val full = answers.map { (c, r) ->
                 val f = lookups[c] ?: return@map c to r
-                c to try { f() } catch (e: Exception) { log("ERR action ${c.name} : ${e.javaClass.simpleName}"); ToolResult.error("échec sur le téléphone").response }
+                c to try { f() } catch (e: Exception) { log(tr("ERR action ${c.name} : ${e.javaClass.simpleName}", "ERR action ${c.name}: ${e.javaClass.simpleName}")); ToolResult.error(tr("échec sur le téléphone", "failed on the phone")).response }
             }
             post {
                 if (session !== s) return@post
-                if (t != turn) { s.transport?.send(GeminiMessages.toolResponse(full.map { it.first to mapOf("erreur" to "annulé par la personne") })); return@post }
+                if (t != turn) { s.transport?.send(GeminiMessages.toolResponse(full.map { it.first to mapOf(tr("erreur", "error") to tr("annulé par la personne", "canceled by the person")) })); return@post }
                 searching = false
-                for ((c, r) in full) if (c in lookups) log("GEMINI : renseignement ${c.name}, ${if ("erreur" in r) "indisponible" else "transmis"}")
+                for ((c, r) in full) if (c in lookups) log(tr("GEMINI : renseignement ${c.name}, ${if ("erreur" in r) "indisponible" else "transmis"}", "GEMINI: information ${c.name}, ${if ("erreur" in r) "unavailable" else "sent"}"))
                 s.transport?.send(GeminiMessages.toolResponse(full))
-                if (waiting) { acted = false; replyTimer?.cancel(false); replyTimer = later(replyMs) { if (waiting && !micOn) fail("aucune réponse après la recherche sur le téléphone") } }
+                if (waiting) { acted = false; replyTimer?.cancel(false); replyTimer = later(replyMs) { if (waiting && !micOn) fail(tr("aucune réponse après la recherche sur le téléphone", "no answer after the lookup on the phone")) } }
             }
         }, "bolt-recherche").apply { isDaemon = true }.start()
     }
@@ -388,7 +391,7 @@ class GeminiBridge(
     private fun settle() {
         if (!acted) return
         acted = false; waiting = false; concluded = true
-        player.finish(takeAfter()); rest("Prêt")
+        player.finish(takeAfter()); rest(tr("Prêt", "Ready"))
     }
 
     private fun takeAfter(): () -> Unit { val l = after.toList(); after.clear(); return { l.forEach { it() } } }
@@ -396,25 +399,25 @@ class GeminiBridge(
     private fun rest(status: String) {
         show(st.copy(status = status, busy = false, thinking = false, error = false))
         idleTimer?.cancel(false)
-        idleTimer = later(if (closeSoon) 0 else idleMs) { if (!micOn && !waiting) { closeSession(); log("GEMINI : session fermée") } }
+        idleTimer = later(if (closeSoon) 0 else idleMs) { if (!micOn && !waiting) { closeSession(); log(tr("GEMINI : session fermée", "GEMINI: session closed")) } }
     }
 
     private fun closed(code: Int, reason: String) {
         val early = session?.ready == false
         session = null
         openTimer?.cancel(false)
-        val key = GeminiMessages.explain(code, reason).startsWith("clé")
+        val key = GeminiMessages.badKey(code, reason)
         if (early && code in listOf(1007, 1008) && !key && form < (if (functions.isEmpty()) 1 else 3)) {
             form++
-            log("GEMINI : format refusé, essai n° ${form + 1}" + if (form >= 2) ", sans les actions sur le téléphone" else "")
+            log(tr("GEMINI : format refusé, essai n° ${form + 1}", "GEMINI: format rejected, try no. ${form + 1}") + if (form >= 2) tr(", sans les actions sur le téléphone", ", without the phone actions") else "")
             open(); return
         }
         if (micOn || waiting || replying) fail(GeminiMessages.explain(code, reason) + " (code $code${if (reason.isEmpty()) "" else ", $reason"})")
-        else { if (st.busy) player.finish(); show(st.copy(status = "Prêt", busy = false, thinking = false)) }
+        else { if (st.busy) player.finish(); show(st.copy(status = tr("Prêt", "Ready"), busy = false, thinking = false)) }
     }
 
     private fun fail(why: String) {
-        log("ERR GEMINI : $why")
+        log(tr("ERR GEMINI : $why", "ERR GEMINI: $why"))
         val taken = waiting && !replying && toolCalls == 0 && rescue()
         if (micOn && !taken) stopMic()
         micOn = false; waiting = false; replying = false; discard = false; endPending = false; acted = false; after.clear()
@@ -423,7 +426,7 @@ class GeminiBridge(
         closeSession()
         if (taken) { st = GeminiState(); return }
         player.finish()
-        show(st.copy(status = "Erreur : $why", busy = false, thinking = false, error = true))
+        show(st.copy(status = tr("Erreur : $why", "Error: $why"), busy = false, thinking = false, error = true))
     }
 
     private fun closeSession() { val s = session; session = null; openTimer?.cancel(false); s?.transport?.close() }
@@ -433,19 +436,19 @@ class GeminiBridge(
         turn++; searching = false
         acted = false; after.clear(); concluded = true
         if (micOn || waiting) {
-            log("GEMINI : question annulée")
+            log(tr("GEMINI : question annulée", "GEMINI: question canceled"))
             if (micOn) stopMic()
             micOn = false; waiting = false; endPending = false; replying = false; discard = false
             pending.clear(); fill = 0
             listOf(micTimer, replyTimer).forEach { it?.cancel(false) }
             closeSession()                      // sinon la réponse à la question annulée arriverait quand même
         } else {
-            log("GEMINI : réponse coupée")
+            log(tr("GEMINI : réponse coupée", "GEMINI: answer cut off"))
             if (replying) discard = true
             replying = false
         }
         player.flush(); player.finish()
-        rest("Prêt")
+        rest(tr("Prêt", "Ready"))
     }
 
     /** Arrêt définitif. */
@@ -458,7 +461,7 @@ class GeminiBridge(
         const val CHUNK = 3200          // 100 ms à 16 kHz, 16 bits
         const val MAX_PENDING = 215     // 20 s de question + le silence final
         const val MAX_CALLS = 6
-        val DONE = mapOf<String, Any?>("resultat" to "déjà fait, ne rappelle pas cette fonction")
+        val DONE = mapOf<String, Any?>("resultat" to tr("déjà fait, ne rappelle pas cette fonction", "already done, do not call this function again"))
         const val SILENCE_CHUNKS = 12   // 1,2 s, au-delà des 800 ms de silenceDurationMs
     }
 }

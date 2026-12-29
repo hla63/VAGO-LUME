@@ -9,8 +9,9 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import bolt.core.appLocale
+import bolt.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.util.Locale
 
 /** Synthèse vocale du téléphone, pour l'essai du son dans le test guidé. */
 object Speaker {
@@ -27,9 +28,8 @@ object Speaker {
         app = ctx
         tts = TextToSpeech(ctx) { status ->
             ready = status == TextToSpeech.SUCCESS
-            if (!ready) BoltEngine.log("ERR synthèse vocale indisponible ($status)")
+            if (!ready) BoltEngine.log(tr("ERR synthèse vocale indisponible ($status)", "ERR text-to-speech unavailable ($status)"))
             else tts?.let {
-                it.setLanguage(Locale.FRANCE)
                 it.setAudioAttributes(attrs)
                 it.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
@@ -43,14 +43,15 @@ object Speaker {
 
     @Synchronized fun say(text: String) {
         val t = tts
-        if (t == null || !ready) { BoltEngine.log("ERR synthèse vocale indisponible"); return }
+        if (t == null || !ready) { BoltEngine.log(tr("ERR synthèse vocale indisponible", "ERR text-to-speech unavailable")); return }
         app?.getSystemService(AudioManager::class.java)?.requestAudioFocus(focus)
         speaking.value = true
+        t.setLanguage(appLocale())
         val id = System.nanoTime().toString()
         last = id
         if (t.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id) != TextToSpeech.SUCCESS) end()
         // Si le moteur vocal plante, il ne prévient pas : sans ce délai, la musique resterait en pause
-        main.postDelayed({ if (id == last && speaking.value) { BoltEngine.log("ERR synthèse vocale sans réponse"); stop() } }, 30_000)
+        main.postDelayed({ if (id == last && speaking.value) { BoltEngine.log(tr("ERR synthèse vocale sans réponse", "ERR text-to-speech not responding")); stop() } }, 30_000)
     }
 
     @Synchronized fun stop() { if (speaking.value) { last = ""; tts?.stop(); end() } }

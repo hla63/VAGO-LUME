@@ -19,7 +19,7 @@ class SbcDecoder(
     val sampleRateIndex: Int = 0 // 0 = 16 kHz, 1 = 32 kHz, 2 = 44,1 kHz, 3 = 48 kHz
 ) {
     init {
-        require(blocks in intArrayOf(4, 8, 12, 16)) { "blocs non supportés" }
+        require(blocks in intArrayOf(4, 8, 12, 16)) { tr("blocs non supportés", "unsupported blocks") }
         require(bitpool in 2..250)
     }
 
@@ -40,7 +40,7 @@ class SbcDecoder(
 
     /** Décode une trame sans en-tête SBC ; renvoie [samplesPerFrame] échantillons. */
     fun decode(frame: ByteArray, off: Int = 0, len: Int = frame.size - off): ShortArray {
-        require(len >= payloadBytes) { "trame trop courte : $len < $payloadBytes" }
+        require(len >= payloadBytes) { tr("trame trop courte : $len < $payloadBytes", "frame too short: $len < $payloadBytes") }
         val br = BitReader(frame, off)
         for (sb in 0 until SUBBANDS) sf[sb] = br.read(4)
         val bits = allocate(sf, bitpool, loudness, sampleRateIndex)

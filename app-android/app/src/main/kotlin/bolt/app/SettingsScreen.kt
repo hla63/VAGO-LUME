@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import bolt.core.tr
 
 @Composable
 internal fun SettingsScreen(opts: ConnectOptions, onOpts: (ConnectOptions) -> Unit, granted: Boolean, onGrant: () -> Unit,
@@ -45,35 +46,35 @@ internal fun SettingsScreen(opts: ConnectOptions, onOpts: (ConnectOptions) -> Un
     var auto by remember { mutableStateOf(AutoConnect.enabled(ctx)) }
 
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        Section("Connexion") {
-            if (st.running) Hint("Déconnecte le Bolt pour en choisir un autre.")
+        Section(tr("Connexion", "Connection")) {
+            if (st.running) Hint(tr("Déconnecte le Bolt pour en choisir un autre.", "Disconnect the Bolt to choose another one."))
             else if (!granted) {
-                Text("Autorisation Bluetooth requise pour lister les appareils appairés.")
-                Button(onClick = onGrant) { Text("Autoriser") }
+                Text(tr("Autorisation Bluetooth requise pour lister les appareils appairés.", "Bluetooth permission is required to list paired devices."))
+                Button(onClick = onGrant) { Text(tr("Autoriser", "Allow")) }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(found.second, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = onRefresh) { Text("Actualiser") }
+                    TextButton(onClick = onRefresh) { Text(tr("Actualiser", "Refresh")) }
                 }
                 found.first.forEach { d ->
                     ChoiceRow(d.name, d.address, opts.selected == d.address) { onOpts(opts.copy(selected = d.address, manual = "")) }
                 }
             }
-            ToggleRow("Se connecter dès que le Bolt s'allume", auto) { auto = it; AutoConnect.setEnabled(ctx, it) }
+            ToggleRow(tr("Se connecter dès que le Bolt s'allume", "Connect as soon as the Bolt powers on"), auto) { auto = it; AutoConnect.setEnabled(ctx, it) }
             if (auto) {
-                Hint("S'il ne se connecte pas tout seul : retire les restrictions de batterie de l'appli et, si ton téléphone a ce réglage, autorise son démarrage automatique.")
+                Hint(tr("S'il ne se connecte pas tout seul : retire les restrictions de batterie de l'appli et, si ton téléphone a ce réglage, autorise son démarrage automatique.", "If it doesn't connect on its own: remove the app's battery restrictions and, if your phone has this setting, allow it to start automatically."))
                 OutlinedButton(onClick = {
                     ctx.openSettings(appSettings(ctx))
-                }) { Text("Réglages Android de l'appli") }
+                }) { Text(tr("Réglages Android de l'appli", "Android settings for the app")) }
             }
             StatusIconRow()
         }
         GeminiSection(gem, st.running)
-        Section("Micro, voyants et sons") {
-            ToggleRow("Micro coupé", muted) { Controls.setMuted(it) }
-            ToggleRow("Voyants du Bolt", leds) { Controls.setLeds(ctx, it) }
-            ToggleRow("Son quand le Bolt écoute", gem.startSound) { Gemini.setSounds(ctx, it, gem.endSound) }
-            ToggleRow("Son quand le micro se coupe", gem.endSound) { Gemini.setSounds(ctx, gem.startSound, it) }
+        Section(tr("Micro, voyants et sons", "Microphone, lights and sounds")) {
+            ToggleRow(tr("Micro coupé", "Microphone muted"), muted) { Controls.setMuted(it) }
+            ToggleRow(tr("Voyants du Bolt", "Bolt lights"), leds) { Controls.setLeds(ctx, it) }
+            ToggleRow(tr("Son quand le Bolt écoute", "Sound when the Bolt is listening"), gem.startSound) { Gemini.setSounds(ctx, it, gem.endSound) }
+            ToggleRow(tr("Son quand le micro se coupe", "Sound when the microphone closes"), gem.endSound) { Gemini.setSounds(ctx, gem.startSound, it) }
         }
     }
 }
@@ -97,23 +98,23 @@ private fun GeminiSection(gem: GeminiSettings, running: Boolean) {
     var modelText by rememberSaveable(gem.model) { mutableStateOf(gem.model) }
     Section("Gemini") {
         if (running) {
-            Text(if (gem.enabled && gem.hasKey) "Activé · ${gem.model}" else "Pas activé")
-            Hint("Déconnecte le Bolt pour changer ces réglages.")
+            Text(if (gem.enabled && gem.hasKey) tr("Activé · ${gem.model}", "On · ${gem.model}") else tr("Pas activé", "Not turned on"))
+            Hint(tr("Déconnecte le Bolt pour changer ces réglages.", "Disconnect the Bolt to change these settings."))
             return@Section
         }
-        ToggleRow("Répondre avec Gemini", gem.enabled) { Gemini.setEnabled(ctx, it) }
+        ToggleRow(tr("Répondre avec Gemini", "Answer with Gemini"), gem.enabled) { Gemini.setEnabled(ctx, it) }
         if (gem.enabled && !gem.hasKey) {
-            OutlinedTextField(value = keyText, onValueChange = { keyText = it }, label = { Text("Clé d'API Google AI Studio") },
+            OutlinedTextField(value = keyText, onValueChange = { keyText = it }, label = { Text(tr("Clé d'API Google AI Studio", "Google AI Studio API key")) },
                 singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            Button(enabled = keyText.isNotBlank(), onClick = { Gemini.saveKey(ctx, keyText); keyText = "" }) { Text("Enregistrer la clé") }
+            Button(enabled = keyText.isNotBlank(), onClick = { Gemini.saveKey(ctx, keyText); keyText = "" }) { Text(tr("Enregistrer la clé", "Save the key")) }
         }
         if (gem.enabled && gem.hasKey) {
-            ToggleRow("Recherche Google (peut être facturée)", gem.search) { Gemini.setSearch(ctx, it) }
-            OutlinedTextField(value = modelText, onValueChange = { modelText = it }, label = { Text("Modèle") },
+            ToggleRow(tr("Recherche Google (peut être facturée)", "Google Search (may be billed)"), gem.search) { Gemini.setSearch(ctx, it) }
+            OutlinedTextField(value = modelText, onValueChange = { modelText = it }, label = { Text(tr("Modèle", "Model")) },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { if (modelText.trim() != gem.model) Gemini.setModel(ctx, modelText); Gemini.test(ctx) }) { Text("Vérifier") }
-                OutlinedButton(onClick = { Gemini.deleteKey(ctx) }) { Text("Effacer la clé") }
+                Button(onClick = { if (modelText.trim() != gem.model) Gemini.setModel(ctx, modelText); Gemini.test(ctx) }) { Text(tr("Vérifier", "Check")) }
+                OutlinedButton(onClick = { Gemini.deleteKey(ctx) }) { Text(tr("Effacer la clé", "Delete the key")) }
             }
         }
         if (gem.test.isNotEmpty()) Hint(gem.test)

@@ -6,23 +6,27 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /** Étapes du test guidé, dans l'ordre. */
-enum class TestStep(val title: String, /** Impossible sans liaison avec le Bolt. */ val needsBolt: Boolean = true) {
-    PERMISSIONS("Autorisations", false),
-    CONNECTION("Connexion au Bolt", false),
-    PROFILES("Musique et appels par le Bolt"),
-    MIC("Micro"),
-    HOTWORD("« OK Google »"),
-    SHORT("Bouton : un appui"),
-    DOUBLE("Bouton : deux appuis"),
-    LONG("Bouton : maintenir"),
-    PHONE_SOUND("Son du téléphone"),
-    BOLT_SOUND("Sons du Bolt"),
-    LEDS("Voyants"),
-    GEMINI("Question à Gemini")
+enum class TestStep(private val fr: String, private val en: String, /** Impossible sans liaison avec le Bolt. */ val needsBolt: Boolean = true) {
+    PERMISSIONS("Autorisations", "Permissions", false),
+    CONNECTION("Connexion au Bolt", "Connection to the Bolt", false),
+    PROFILES("Musique et appels par le Bolt", "Music and calls through the Bolt"),
+    MIC("Micro", "Microphone"),
+    HOTWORD("« OK Google »", "“OK Google”"),
+    SHORT("Bouton : un appui", "Button: one press"),
+    DOUBLE("Bouton : deux appuis", "Button: two presses"),
+    LONG("Bouton : maintenir", "Button: hold"),
+    PHONE_SOUND("Son du téléphone", "Phone sound"),
+    BOLT_SOUND("Sons du Bolt", "Bolt sounds"),
+    LEDS("Voyants", "Lights"),
+    GEMINI("Question à Gemini", "Question to Gemini");
+
+    val title get() = tr(fr, en)
 }
 
-enum class Verdict(val mark: String, val label: String) {
-    OK("✓", "réussi"), WARN("!", "à regarder"), FAIL("✗", "échec"), SKIPPED("–", "passé")
+enum class Verdict(val mark: String, private val fr: String, private val en: String) {
+    OK("✓", "réussi", "passed"), WARN("!", "à regarder", "to review"), FAIL("✗", "échec", "failed"), SKIPPED("–", "passé", "skipped");
+
+    val label get() = tr(fr, en)
 }
 
 data class TestResult(val verdict: Verdict, val detail: String = "")
@@ -79,12 +83,12 @@ class VoiceMeter(private val maxSeconds: Int = 10) : VoiceSink {
     companion object {
         /** Seuils choisis sans mesure sur le vrai Bolt : le bilan donne aussi les chiffres, pour les ajuster. */
         fun judge(l: Level?): TestResult {
-            if (l == null) return TestResult(Verdict.FAIL, "le micro s'ouvre mais aucun son n'arrive")
-            val d = "%.1f s, crête %d %%, voix %.0f dB, bruit %.0f dB".format(java.util.Locale.FRANCE, l.seconds, l.peak * 100 / 32768, l.voiceDb, l.noiseDb)
+            if (l == null) return TestResult(Verdict.FAIL, tr("le micro s'ouvre mais aucun son n'arrive", "the microphone opens but no sound arrives"))
+            val d = tr("%.1f s, crête %d %%, voix %.0f dB, bruit %.0f dB", "%.1f s, peak %d%%, voice %.0f dB, noise %.0f dB").format(appLocale(), l.seconds, l.peak * 100 / 32768, l.voiceDb, l.noiseDb)
             return when {
-                l.peak < 100 -> TestResult(Verdict.FAIL, "silence complet ($d)")
-                l.clippedPercent > 1 -> TestResult(Verdict.WARN, "son saturé ($d)")
-                l.contrastDb < 4 -> TestResult(Verdict.WARN, "voix peu distincte du bruit ($d)")
+                l.peak < 100 -> TestResult(Verdict.FAIL, tr("silence complet ($d)", "complete silence ($d)"))
+                l.clippedPercent > 1 -> TestResult(Verdict.WARN, tr("son saturé ($d)", "clipped sound ($d)"))
+                l.contrastDb < 4 -> TestResult(Verdict.WARN, tr("voix peu distincte du bruit ($d)", "voice barely louder than the noise ($d)"))
                 else -> TestResult(Verdict.OK, d)
             }
         }
@@ -96,22 +100,22 @@ object TestReport {
     fun summary(r: Map<TestStep, TestResult>): String {
         fun n(v: Verdict) = r.values.count { it.verdict == v }
         fun s(k: Int, one: String, many: String) = if (k == 0) null else "$k ${if (k == 1) one else many}"
-        return listOfNotNull(s(n(Verdict.OK), "réussi", "réussis"), s(n(Verdict.WARN), "à regarder", "à regarder"),
-            s(n(Verdict.FAIL), "échec", "échecs"), s(n(Verdict.SKIPPED), "passé", "passés")).joinToString(", ").ifEmpty { "rien de testé" }
+        return listOfNotNull(s(n(Verdict.OK), tr("réussi", "passed"), tr("réussis", "passed")), s(n(Verdict.WARN), tr("à regarder", "to review"), tr("à regarder", "to review")),
+            s(n(Verdict.FAIL), tr("échec", "failed"), tr("échecs", "failed")), s(n(Verdict.SKIPPED), tr("passé", "skipped"), tr("passés", "skipped"))).joinToString(", ").ifEmpty { tr("rien de testé", "nothing tested") }
     }
 
-    fun line(s: TestStep, r: TestResult?) = if (r == null) "– ${s.title} : pas fait" else
-        "${r.verdict.mark} ${s.title} : " + listOf(r.verdict.label, r.detail).filter { it.isNotEmpty() }.joinToString(", ")
+    fun line(s: TestStep, r: TestResult?) = if (r == null) tr("– ${s.title} : pas fait", "– ${s.title}: not done") else
+        tr("${r.verdict.mark} ${s.title} : ", "${r.verdict.mark} ${s.title}: ") + listOf(r.verdict.label, r.detail).filter { it.isNotEmpty() }.joinToString(", ")
 
     /** Texte à envoyer. [log] : lignes du journal écrites pendant le test. */
     fun text(date: String, device: String, r: Map<TestStep, TestResult>, log: List<String>): String = buildString {
-        appendLine("BILAN DU TEST GUIDÉ DU BOLT, $date")
+        appendLine(tr("BILAN DU TEST GUIDÉ DU BOLT, $date", "BOLT GUIDED TEST REPORT, $date"))
         appendLine(device)
         appendLine(summary(r))
         appendLine()
         TestStep.entries.forEach { appendLine(line(it, r[it])) }
         if (log.isNotEmpty()) {
-            appendLine(); appendLine("JOURNAL DU TEST")
+            appendLine(); appendLine(tr("JOURNAL DU TEST", "TEST LOG"))
             log.forEach { appendLine(it) }
         }
     }

@@ -49,11 +49,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import bolt.core.tr
 
 /** Ce que l'accueil met en avant, dans le même ordre de priorité que les voyants du Bolt. */
-internal enum class Phase(val title: String) {
-    OFF("Déconnecté"), CONNECTING("Connexion"), IDLE("Prêt"), MUTED("Micro coupé"), LISTENING("Je t'écoute"),
-    THINKING("Gemini réfléchit"), SPEAKING("Gemini répond"), ERROR("Petit souci")
+internal enum class Phase(private val fr: String, private val en: String) {
+    OFF("Déconnecté", "Disconnected"), CONNECTING("Connexion", "Connecting"), IDLE("Prêt", "Ready"), MUTED("Micro coupé", "Microphone muted"), LISTENING("Je t'écoute", "Listening"),
+    THINKING("Gemini réfléchit", "Gemini is thinking"), SPEAKING("Gemini répond", "Gemini is answering"), ERROR("Petit souci", "Something went wrong");
+
+    val title get() = tr(fr, en)
 }
 
 internal fun phase(running: Boolean, ready: Boolean, muted: Boolean, streaming: Boolean,
@@ -176,20 +179,20 @@ private fun Commands(s: HomeState, a: HomeActions) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (s.phase) {
             Phase.OFF -> when {
-                !s.granted -> BigButton("Autoriser le Bluetooth", null, a.grant)
-                !s.hasDevice -> BigButton("Choisir le Bolt", null, a.settings)
-                else -> BigButton("Connecter", R.drawable.ic_bolt, a.connect)
+                !s.granted -> BigButton(tr("Autoriser le Bluetooth", "Allow Bluetooth"), null, a.grant)
+                !s.hasDevice -> BigButton(tr("Choisir le Bolt", "Choose the Bolt"), null, a.settings)
+                else -> BigButton(tr("Connecter", "Connect"), R.drawable.ic_bolt, a.connect)
             }
             Phase.CONNECTING -> {}
-            Phase.MUTED -> BigButton("Rétablir le micro", R.drawable.ic_mic, { a.mute(false) })
-            Phase.LISTENING -> BigButton("J'ai fini de parler", R.drawable.ic_stop, a.endTalk)
-            Phase.THINKING, Phase.SPEAKING -> BigButton("Faire taire", R.drawable.ic_stop, a.silence)
-            Phase.IDLE, Phase.ERROR -> BigButton("Parler", R.drawable.ic_mic, a.talk, s.controlUp)
+            Phase.MUTED -> BigButton(tr("Rétablir le micro", "Unmute microphone"), R.drawable.ic_mic, { a.mute(false) })
+            Phase.LISTENING -> BigButton(tr("J'ai fini de parler", "I'm done talking"), R.drawable.ic_stop, a.endTalk)
+            Phase.THINKING, Phase.SPEAKING -> BigButton(tr("Faire taire", "Silence"), R.drawable.ic_stop, a.silence)
+            Phase.IDLE, Phase.ERROR -> BigButton(tr("Parler", "Talk"), R.drawable.ic_mic, a.talk, s.controlUp)
         }
         if (s.phase != Phase.OFF) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (s.phase != Phase.CONNECTING && s.phase != Phase.MUTED)
-                FilledTonalButton({ a.mute(true) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Couper le micro") }
-            OutlinedButton(a.disconnect, Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Déconnecter") }
+                FilledTonalButton({ a.mute(true) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(tr("Couper le micro", "Mute mic")) }
+            OutlinedButton(a.disconnect, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(tr("Déconnecter", "Disconnect")) }
         }
     }
 }
@@ -199,9 +202,9 @@ private fun Talk(s: HomeState, a: HomeActions) {
     if (!s.geminiReady) {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                Text("Gemini n'est pas activé", style = MaterialTheme.typography.titleMedium)
-                Hint("Sans lui, le Bolt ne peut pas répondre à tes questions.")
-                TextButton(a.settings, Modifier.align(Alignment.End)) { Text("Configurer Gemini") }
+                Text(tr("Gemini n'est pas activé", "Gemini is not turned on"), style = MaterialTheme.typography.titleMedium)
+                Hint(tr("Sans lui, le Bolt ne peut pas répondre à tes questions.", "Without it, the Bolt can't answer your questions."))
+                TextButton(a.settings, Modifier.align(Alignment.End)) { Text(tr("Configurer Gemini", "Set up Gemini")) }
             }
         }
         return
@@ -218,7 +221,7 @@ private fun Bubble(text: String, color: Color, on: Color, modifier: Modifier, mi
     Surface(modifier.widthIn(max = 320.dp), color = color, contentColor = on,
         shape = RoundedCornerShape(20.dp, 20.dp, if (mine) 6.dp else 20.dp, if (mine) 20.dp else 6.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(if (mine) "Toi" else "Gemini", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (mine) tr("Toi", "You") else "Gemini", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(text.trim(), style = MaterialTheme.typography.bodyLarge)
         }
     }

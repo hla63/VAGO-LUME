@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
+import bolt.core.tr
 
 /** Connexion automatique : l'adresse du dernier Bolt choisi, et l'interrupteur. */
 object AutoConnect {
@@ -30,13 +31,13 @@ class BoltReceiver : BroadcastReceiver() {
             else @Suppress("DEPRECATION") intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
         if (d == null || !AutoConnect.enabled(ctx) || d.address != AutoConnect.address(ctx)) return
         if (BoltEngine.state.value.running || SdpProbe.busy.value) return
-        BoltEngine.log("AUTO : le Bolt vient de se connecter au téléphone")
+        BoltEngine.log(tr("AUTO : le Bolt vient de se connecter au téléphone", "AUTO: the Bolt has just connected to the phone"))
         try {
             ContextCompat.startForegroundService(ctx, Intent(ctx, BoltService::class.java)
                 .setAction(BoltService.ACTION_CONNECT)
                 .putExtra(BoltService.EXTRA_ADDRESS, d.address)
                 .putExtra(BoltService.EXTRA_AUTO, true)
                 .putExtra(BoltService.EXTRA_RECORD, false))
-        } catch (e: IllegalStateException) { BoltEngine.log("ERR AUTO : démarrage refusé par Android : ${e.message}") }
+        } catch (e: IllegalStateException) { BoltEngine.log(tr("ERR AUTO : démarrage refusé par Android : ${e.message}", "ERR AUTO: start refused by Android: ${e.message}")) }
     }
 }

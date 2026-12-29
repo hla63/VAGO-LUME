@@ -8,8 +8,8 @@ import java.io.ByteArrayOutputStream
  */
 class BoltMessage(val group: Int, val command: Int, val payload: ByteArray) {
     init {
-        require(group in 0..255 && command in 0..255) { "groupe/commande hors limites" }
-        require(payload.size <= 0xFFFF) { "charge utile trop longue" }
+        require(group in 0..255 && command in 0..255) { tr("groupe/commande hors limites", "group/command out of range") }
+        require(payload.size <= 0xFFFF) { tr("charge utile trop longue", "payload too long") }
     }
 
     fun encode(): ByteArray {
@@ -24,7 +24,7 @@ class BoltMessage(val group: Int, val command: Int, val payload: ByteArray) {
 
     val tag: String get() = "%02x/%02x".format(group, command)
 
-    override fun toString() = "BoltMessage($tag, ${payload.size} o)"
+    override fun toString() = tr("BoltMessage($tag, ${payload.size} o)", "BoltMessage($tag, ${payload.size} B)")
     override fun equals(other: Any?) = other is BoltMessage && group == other.group &&
         command == other.command && payload.contentEquals(other.payload)
     override fun hashCode() = (group * 31 + command) * 31 + payload.contentHashCode()
