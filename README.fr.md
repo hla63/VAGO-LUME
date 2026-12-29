@@ -10,6 +10,14 @@ Dites « OK Google » ou maintenez le bouton, posez votre question et écoutez l
 
 *Écrans de l'appli obtenus en simulation, avec un exemple de réponse.*
 
+## Pourquoi ce projet
+
+Google a supprimé la prise en charge du Roav Bolt dans l'Assistant Google ([annonce début 2025, en anglais](https://androidauthority.com/google-killing-assistant-car-accessories-3524663)), et Anker a abandonné le produit.
+
+Ce dépôt est né d'un changement de téléphone. Il fallait appairer de nouveau le Bolt, mais depuis la fin de cette prise en charge, sa configuration d'origine ne peut plus aboutir sur un nouvel appareil. Un accessoire en parfait état était devenu inutilisable.
+
+Roav Bolt Next se passe de cette configuration : l'appairage habituel dans les réglages Bluetooth d'Android suffit, et l'appli s'occupe du reste. Elle **redonne aussi son usage au bouton du Bolt** : parler, faire taire la réponse, couper le micro.
+
 ## Ce que fait l'appli
 
 - Elle se connecte au Bolt en Bluetooth, toute seule si vous le voulez.

@@ -10,6 +10,14 @@ Say "OK Google" or hold the button, ask your question, and hear the answer throu
 
 *Screens rendered from the app in simulation, with an example answer.*
 
+## Why this project exists
+
+Google dropped support for the Roav Bolt in Google Assistant ([announced in early 2025](https://androidauthority.com/google-killing-assistant-car-accessories-3524663)), and Anker has abandoned the product.
+
+This repository started with a change of phone. The Bolt had to be paired again, but since support ended, its original setup can no longer be completed on a new device. A perfectly good accessory had become useless.
+
+Roav Bolt Next does without that setup: the usual pairing in Android's Bluetooth settings is enough, and the app takes care of the rest. It also **brings the Bolt's button back to life**: talk, silence the answer, mute the microphone.
+
 ## What the app does
 
 - Connects to the Bolt over Bluetooth, on its own if you want.
