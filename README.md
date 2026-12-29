@@ -1,11 +1,65 @@
 # Roav Bolt Next
-Roav Bolt reverse with claude
 
+[Français](README.fr.md)
 
-## Android app
+**Bring your Anker Roav Bolt back to life.** The Roav Bolt (R5360) is a small accessory that plugs into the car's 12 V socket, with its own microphones, a button and a ring of lights, made to talk to Google Assistant. This project connects it to Gemini instead, with an Android app written from scratch.
 
-[`app-android`](app-android) holds the source code of an app that lets the Bolt talk to Gemini. The APK is on the [Releases page](../../releases).
+Say "OK Google" or hold the button, ask your question, and hear the answer through the car's speakers.
 
-## Appli Android
+![The app's Bolt, Settings and Help screens](images/app-en.png)
 
-[`app-android`](app-android/README.fr.md) contient le code source d'une appli qui relie le Bolt à Gemini. L'APK est sur la [page Releases](../../releases).
+*Screens rendered from the app in simulation, with an example answer.*
+
+## What the app does
+
+- Connects to the Bolt over Bluetooth, on its own if you want.
+- Listens through the Bolt's microphones, sends your question to Gemini and plays the answer.
+- Lets you ask follow-up questions for 90 seconds.
+- Shows what is happening with the Bolt's lights and sounds.
+- Checks each feature with a step-by-step test.
+- Speaks English or French, depending on the phone's language.
+
+| Bolt button | Action |
+|---|---|
+| Hold for 0.5 s | Talk to Gemini |
+| One press | Silence the answer |
+| Two presses | Mute or unmute the microphone |
+
+It does not place calls, start navigation, control music, or read your messages, contacts, calendar or location.
+
+## Get started
+
+You need Android 12 or later, a Roav Bolt, and a Gemini API key from [Google AI Studio](https://aistudio.google.com/).
+
+1. Download the APK from the [Releases page](../../releases) and install it.
+2. Pair the Bolt in the phone's Bluetooth settings.
+3. Open the app, allow Bluetooth, choose the Bolt and paste your key in **Settings**.
+
+The [app's guide](app-android/README.md) has the full instructions, including what to do if the jack stays silent, and explains what happens to your data. Do not hold the Bolt's button for 12 seconds: that resets it.
+
+## How it was made
+
+The Bolt's protocol is not documented. It was worked out with the help of Claude, Anthropic's AI, in three steps:
+
+1. **Back up the firmware** by reading the Bolt's chip through wires soldered to its board.
+2. **Understand the protocol** by observing Bluetooth traffic and reading that backup: button, wake word, microphone, lights and sounds.
+3. **Write the app**, with its own Bluetooth link, audio decoder and Gemini session.
+
+The app does not replace the Bolt's firmware, and you do not need to open the Bolt to use it.
+
+## What is in this repository
+
+| File | Contents |
+|---|---|
+| [`app-android`](app-android) | Source code of the app, and how to build it |
+| [`ROAV-BOLT-FIRMWARE-BACKUP.md`](ROAV-BOLT-FIRMWARE-BACKUP.md) | How to back up the firmware, step by step |
+| [`Wiring-Roav-Bolt-SeenGreat.png`](Wiring-Roav-Bolt-SeenGreat.png) | Wiring diagram for the backup |
+| [`Roav-Bolt-register-map.pdf`](Roav-Bolt-register-map.pdf) | Map of the Bolt's internal settings, partly decoded |
+
+The firmware itself is not published here: it belongs to its owner.
+
+## Status
+
+The microphone, "OK Google", the button, the Bolt's sounds and Gemini's answers worked on one real Bolt, with an earlier, fuller version of the app. The version published here has been checked in simulation only. If you try it, open an [issue](../../issues) to say what works and what does not.
+
+Personal project, not affiliated with Anker or Google. Use it at your own risk.
