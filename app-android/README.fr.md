@@ -14,7 +14,7 @@ Projet personnel, sans lien avec Anker ni Google.
 - Commande les voyants et les sons du Bolt.
 - Onglet **Développement** : journal, test guidé, outils de diagnostic.
 
-C'est une version limitée : elle ne téléphone pas, ne lance pas la navigation, ne commande pas la musique et ne lit ni les messages, ni le répertoire, ni l'agenda, ni la position. Elle ne demande pas ces autorisations.
+C'est une version préliminaire : elle ne permet pas encore de téléphoner, de lancer la navigation, de commander la musique, ni d'utiliser les messages, le répertoire, l'agenda ou la position. Elle ne demande pas ces autorisations.
 
 ## Installer
 
@@ -32,7 +32,7 @@ Ne pas maintenir le bouton 12 secondes : cela réinitialise le Bolt.
 
 ## Ce qui a été essayé
 
-Le micro, « OK Google », le bouton, les sons du Bolt et les réponses de Gemini ont marché sur un vrai Bolt, avec une version antérieure et plus complète de l'appli. Cette version limitée n'a été vérifiée qu'en simulation. À utiliser à tes risques.
+Le micro, « OK Google », le bouton, les sons du Bolt et les réponses de Gemini ont marché sur un vrai Bolt, avec une version antérieure et plus complète de l'appli. Cette version préliminaire n'a été vérifiée qu'en simulation. À utiliser à tes risques.
 
 ## Vie privée
 

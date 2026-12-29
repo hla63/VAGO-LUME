@@ -33,7 +33,7 @@ Roav Bolt Next se passe de cette configuration : l'appairage habituel dans les r
 | Un appui | Faire taire la réponse |
 | Deux appuis | Couper ou rétablir le micro |
 
-Elle ne téléphone pas, ne lance pas la navigation, ne commande pas la musique et ne lit ni les messages, ni le répertoire, ni l'agenda, ni la position.
+C'est une version préliminaire : elle ne permet pas encore de téléphoner, de lancer la navigation, de commander la musique, ni d'utiliser les messages, le répertoire, l'agenda ou la position.
 
 ## Pour commencer
 

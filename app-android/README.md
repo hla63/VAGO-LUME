@@ -14,7 +14,7 @@ Personal project, not affiliated with Anker or Google.
 - Drives the Bolt's lights and sounds.
 - **Developer** tab: log, step-by-step test, diagnostic tools.
 
-This is a limited version: it cannot place calls, start navigation, control music, or read your messages, contacts, calendar or location, and it does not ask for those permissions.
+This is a preliminary version: it does not yet place calls, start navigation, control music, or use your messages, contacts, calendar or location. It does not ask for those permissions.
 
 ## Install
 
@@ -32,7 +32,7 @@ Do not hold the button for 12 seconds: that resets the Bolt.
 
 ## What has been tested
 
-The microphone, "OK Google", the button, the Bolt's sounds and Gemini's answers worked on one real Bolt, with an earlier, fuller version of the app. This limited version has only been checked in simulation. Use it at your own risk.
+The microphone, "OK Google", the button, the Bolt's sounds and Gemini's answers worked on one real Bolt, with an earlier, fuller version of the app. This preliminary version has only been checked in simulation. Use it at your own risk.
 
 ## Privacy
 

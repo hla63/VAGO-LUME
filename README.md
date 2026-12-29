@@ -33,7 +33,7 @@ Roav Bolt Next does without that setup: the usual pairing in Android's Bluetooth
 | One press | Silence the answer |
 | Two presses | Mute or unmute the microphone |
 
-It does not place calls, start navigation, control music, or read your messages, contacts, calendar or location.
+This is a preliminary version: it does not yet place calls, start navigation, control music, or use your messages, contacts, calendar or location.
 
 ## Get started
 
