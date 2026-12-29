@@ -1,0 +1,103 @@
+package bolt.app
+
+import android.content.Context
+import android.media.AudioManager
+import android.os.SystemClock
+import bolt.core.Action
+import bolt.core.Activity
+import bolt.core.BoltEvents
+import bolt.core.Gestures
+import bolt.core.Handshake
+import bolt.core.Led
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
+/** Gestes et voyants du manuel d'origine. */
+object Controls {
+    val muted = MutableStateFlow(false)
+    val leds = MutableStateFlow(true)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var ready = false
+    private var audio: AudioManager? = null
+    @Volatile private var callEndedAt: Long? = null
+
+    private fun activity() = Activity(muted.value, BoltEngine.state.value.streaming, Gemini.state.value.busy || Gemini.speaking.value)
+
+    /** Appel en cours, qui sonne ou tout juste terminé. Le mode audio d'Android suffit : aucune autorisation à demander. */
+    private fun duringCall() = Gestures.duringCall((audio?.mode ?: AudioManager.MODE_NORMAL) != AudioManager.MODE_NORMAL, callEndedAt, SystemClock.elapsedRealtime())
+
+    @Synchronized fun init(ctx: Context) {
+        if (ready) return
+        ready = true
+        val app = ctx.applicationContext
+        val p = app.getSharedPreferences("controls", Context.MODE_PRIVATE)
+        leds.value = p.getBoolean("leds", true)
+        Speaker.init(app)
+        audio = app.getSystemService(AudioManager::class.java)?.also { am ->
+            var before = am.mode
+            am.addOnModeChangedListener(app.mainExecutor) { mode ->
+                if (mode == AudioManager.MODE_NORMAL && before != AudioManager.MODE_NORMAL) callEndedAt = SystemClock.elapsedRealtime()
+                before = mode
+            }
+        }
+        BoltEngine.onGesture = { k -> scope.launch { gesture(k) } }
+        BoltEngine.acceptVoice = { if (GuidedTest.hold.value) true else !muted.value }
+        scope.launch { showLeds() }
+    }
+
+    fun setLeds(ctx: Context, on: Boolean) {
+        leds.value = on
+        ctx.getSharedPreferences("controls", Context.MODE_PRIVATE).edit().putBoolean("leds", on).apply()
+    }
+
+    private fun gesture(k: BoltEvents.Kind) {
+        if (GuidedTest.hold.value) { GuidedTest.gesture(k); return }     // le test guidé attend ce geste
+        val inCall = duringCall()
+        when (Gestures.action(k, activity(), inCall)) {
+            Action.TALK -> BoltEngine.sendRaw(false, Handshake.MIC_START)
+            Action.STOP -> stopAll()
+            Action.MUTE -> setMuted(true)
+            Action.UNMUTE -> setMuted(false)
+            Action.NONE -> when {
+                k == BoltEvents.Kind.DOUBLE && inCall -> BoltEngine.log("Double appui ignoré pendant un appel")
+                k == BoltEvents.Kind.LONG && muted.value -> BoltEngine.log("Micro coupé : double appui pour le rétablir")
+            }
+        }
+    }
+
+    /** Fait taire Gemini et ferme le micro : comme un appui sur le Bolt. */
+    fun stopAll() {
+        if (BoltEngine.state.value.streaming) BoltEngine.sendRaw(false, Handshake.MIC_STOP)
+        Gemini.silence()
+    }
+
+    fun setMuted(on: Boolean) {
+        muted.value = on
+        BoltEngine.log(if (on) "Micro coupé : « OK Google » est ignoré" else "Micro rétabli")
+        if (on && activity() != Activity(muted = true)) stopAll()
+    }
+
+    private suspend fun showLeds() {
+        var shown = false       // un voyant est allumé par nous depuis le début de cette connexion
+        combine(BoltEngine.state, Gemini.state, Gemini.speaking, combine(muted, leds, GuidedTest.hold) { m, l, h -> Triple(m, l, h) }) { b, g, s, (m, l, hold) ->
+            if (!b.voiceUp || hold) null
+            else if (!l) Led.OFF
+            else Gestures.led(Activity(m, b.streaming, g.busy || s), g.thinking, g.error)
+        }.distinctUntilChanged().collectLatest { led ->
+            if (led == null) { shown = false; return@collectLatest }
+            if (led == Led.OFF && !shown) return@collectLatest
+            if (!shown) delay(400)              // laisse passer la poignée de main
+            shown = led != Led.OFF
+            BoltEngine.sendRaw(false, led.message)
+            if (led == Led.ERROR) { delay(2500); BoltEngine.sendRaw(false, Led.OFF.message); shown = false }
+            while (led.repeatMs > 0) { delay(led.repeatMs); BoltEngine.sendRaw(false, led.message) }
+        }
+    }
+}

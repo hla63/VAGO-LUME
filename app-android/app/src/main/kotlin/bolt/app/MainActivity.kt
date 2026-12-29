@@ -1,0 +1,248 @@
+package bolt.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import bolt.core.Handshake
+import java.io.File
+import java.io.IOException
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        Gemini.init(this)
+        Controls.init(this)
+        Recordings.init(this)
+        setContent { BoltTheme { App() } }
+    }
+}
+
+internal fun share(ctx: Context, f: File, mime: String) {
+    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+    val i = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    ctx.startActivity(Intent.createChooser(i, "Partager").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+@SuppressLint("MissingPermission")
+internal fun pairedDevices(ctx: Context): Pair<List<Paired>, String> {
+    if (!BoltEngine.hasConnectPermission(ctx)) return Pair(emptyList(), "Autorisation « Appareils à proximité » refusée.")
+    val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        ?: return Pair(emptyList(), "Bluetooth indisponible sur ce téléphone.")
+    if (!adapter.isEnabled) return Pair(emptyList(), "Le Bluetooth est coupé : active-le puis touche Actualiser.")
+    return try {
+        // Le Bolt en premier s'il est reconnu à son nom
+        val l = adapter.bondedDevices.orEmpty().map { Paired(it.name ?: "Appareil sans nom", it.address) }
+            .sortedWith(compareBy<Paired>({ !it.name.contains("bolt", ignoreCase = true) }, { it.name }))
+        Pair(l, if (l.isEmpty()) "Android ne renvoie aucun appareil appairé." else "${l.size} appareil(s) appairé(s)")
+    } catch (e: SecurityException) { Pair(emptyList(), "Refusé par Android : ${e.message}") }
+}
+
+/** Appareil appairé, lu une fois : chaque lecture du nom interroge le service Bluetooth. */
+internal data class Paired(val name: String, val address: String)
+
+/** Choix de connexion, partagés entre l'accueil et les réglages. */
+internal data class ConnectOptions(
+    val selected: String?, val manual: String, val handshake: Boolean, val voice: Boolean, val reconnect: Boolean, val record: Boolean
+) {
+    val address: String? get() = selected ?: manual.takeIf { it.length == 17 }
+}
+
+internal enum class Tab(val label: String, val icon: Int) {
+    HOME("Bolt", R.drawable.ic_bolt), SETTINGS("Réglages", R.drawable.ic_settings), HELP("Aide", R.drawable.ic_help), DEV("Développement", R.drawable.ic_dev)
+}
+
+/** Un peu plus serré que d'ordinaire : « Développement » doit tenir dans le quart de la largeur. */
+@Composable
+private fun TabLabel(text: String) = Text(text, fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+
+internal fun connect(ctx: Context, o: ConnectOptions) {
+    val i = Intent(ctx, BoltService::class.java).setAction(BoltService.ACTION_CONNECT)
+        .putExtra(BoltService.EXTRA_ADDRESS, o.address)
+        .putExtra(BoltService.EXTRA_HANDSHAKE, o.handshake)
+        .putExtra(BoltService.EXTRA_VOICE, o.voice)
+        .putExtra(BoltService.EXTRA_RECONNECT, o.reconnect)
+        .putExtra(BoltService.EXTRA_RECORD, o.record)
+    ContextCompat.startForegroundService(ctx, i)
+}
+
+@Composable
+private fun App() {
+    val ctx = LocalContext.current
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var granted by remember { mutableStateOf(BoltEngine.hasConnectPermission(ctx)) }
+    var found by remember { mutableStateOf(Pair(emptyList<Paired>(), "")) }
+
+    // Gardés ici pour survivre au changement d'onglet et à la rotation
+    var selected by rememberSaveable { mutableStateOf(AutoConnect.address(ctx)) }
+    var manual by rememberSaveable { mutableStateOf("") }
+    var handshake by rememberSaveable { mutableStateOf(true) }
+    var voice by rememberSaveable { mutableStateOf(true) }
+    var reconnect by rememberSaveable { mutableStateOf(true) }
+    var record by rememberSaveable { mutableStateOf(true) }
+    val opts = ConnectOptions(selected, manual, handshake, voice, reconnect, record)
+    val onOpts: (ConnectOptions) -> Unit = {
+        selected = it.selected; manual = it.manual; handshake = it.handshake
+        voice = it.voice; reconnect = it.reconnect; record = it.record
+    }
+    val tabs = rememberSaveableStateHolder()
+    val settingsScroll = rememberScrollState()
+
+    var asked by rememberSaveable { mutableStateOf(false) }
+    var tapped by remember { mutableStateOf(false) }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        granted = BoltEngine.hasConnectPermission(ctx)
+        found = pairedDevices(ctx)
+        // Refusée pour de bon, Android ne pose plus la question : seule la fiche de l'appli permet de l'accorder
+        if (!granted && tapped && (ctx as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT) == false)
+            ctx.openSettings(appSettings(ctx))
+    }
+    // Relit la liste à chaque retour dans l'appli (après un appairage dans les réglages, par exemple)
+    LifecycleResumeEffect(Unit) {
+        granted = BoltEngine.hasConnectPermission(ctx)
+        found = pairedDevices(ctx)
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(Unit) {
+        if (!granted && !asked) {
+            asked = true
+            val p = mutableListOf(Manifest.permission.BLUETOOTH_CONNECT)
+            if (Build.VERSION.SDK_INT >= 33) p.add(Manifest.permission.POST_NOTIFICATIONS)
+            permLauncher.launch(p.toTypedArray())
+        }
+    }
+    val grant = { tapped = true; permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT)) }
+
+    val test by GuidedTest.state.collectAsState()
+    test?.let { TestScreen(it, grant); return }
+
+    BoxWithConstraints {
+        val wide = maxWidth > maxHeight
+        Scaffold(Modifier.fillMaxSize(), contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout), bottomBar = {
+            if (!wide) NavigationBar {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(painterResource(t.icon), null) }, label = { TabLabel(t.label) })
+                }
+            }
+        }) { pad ->
+            Row(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
+                if (wide) NavigationRail {
+                    Tab.entries.forEach { t ->
+                        NavigationRailItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(painterResource(t.icon), null) }, label = { TabLabel(t.label) })
+                    }
+                }
+                tabs.SaveableStateProvider(tab.name) { when (tab) {
+                    Tab.HOME -> HomeTab(opts, granted, found.second.takeIf { granted && found.first.isEmpty() }, grant) { tab = Tab.SETTINGS }
+                    Tab.SETTINGS -> SettingsScreen(opts, onOpts, granted, grant, found, { found = pairedDevices(ctx) }, settingsScroll)
+                    Tab.HELP -> HelpScreen()
+                    Tab.DEV -> DevScreen(opts, onOpts, granted) { LogTab() }
+                } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTab(opts: ConnectOptions, granted: Boolean, bluetoothProblem: String?, onGrant: () -> Unit, onSettings: () -> Unit) {
+    val ctx = LocalContext.current
+    val st by BoltEngine.state.collectAsState()
+    val gem by Gemini.settings.collectAsState()
+    val talk by Gemini.state.collectAsState()
+    val speaking by Gemini.speaking.collectAsState()
+    val muted by Controls.muted.collectAsState()
+    val p = phase(st.running, st.controlUp && (st.voiceUp || !st.wantVoice), muted, st.streaming, talk.thinking, talk.busy || speaking, talk.error)
+    HomeScreen(
+        HomeState(
+            phase = p,
+            detail = when (p) {
+                Phase.OFF -> if (bluetoothProblem != null) bluetoothProblem else if (st.status != "Déconnecté") st.status
+                    else if (AutoConnect.enabled(ctx) && opts.selected != null) "Se connecte dès que le Bolt s'allume" else "Mets le contact, puis connecte le Bolt"
+                Phase.CONNECTING -> st.status
+                Phase.IDLE -> "Dis « OK Google » ou maintiens le bouton"
+                Phase.MUTED -> "« OK Google » est ignoré"
+                Phase.LISTENING -> "Pose ta question"
+                Phase.THINKING -> "Un instant"
+                Phase.SPEAKING -> "Un appui sur le Bolt le fait taire"
+                Phase.ERROR -> talk.status
+            },
+            granted = granted, hasDevice = opts.address != null, controlUp = st.controlUp, geminiReady = gem.enabled && gem.hasKey,
+            heard = talk.heard.trim().takeLast(400), said = talk.said.trim().takeLast(800)
+        ),
+        remember(opts, onGrant, onSettings) { HomeActions(
+            connect = { connect(ctx, opts) },
+            disconnect = { ctx.startService(Intent(ctx, BoltService::class.java).setAction(BoltService.ACTION_DISCONNECT)) },
+            talk = { BoltEngine.sendRaw(false, Handshake.MIC_START) },
+            endTalk = { BoltEngine.sendRaw(false, Handshake.MIC_STOP) },
+            silence = Controls::stopAll, mute = Controls::setMuted, grant = onGrant, settings = onSettings
+        ) }
+    )
+}
+
+@Composable
+private fun LogTab() {
+    val ctx = LocalContext.current
+    val st by BoltEngine.state.collectAsState()
+    val logs by BoltEngine.logLines.collectAsState()
+    LogScreen(
+        logs, "${st.status} · contrôle ${if (st.controlUp) "✓" else "–"} · voix ${if (st.voiceUp) "✓" else "–"} · ${st.audioFrames} trames",
+        canShareSound = st.lastWav != null,
+        onShareLog = {
+            try { share(ctx, BoltEngine.exportLog(ctx), "text/plain") }
+            catch (e: IOException) { BoltEngine.log("ERR export : ${e.message}") }
+        },
+        onShareSound = {
+            BoltEngine.flushRecording()
+            st.lastWav?.let { share(ctx, File(it), "audio/wav") }
+        },
+        onClear = { BoltEngine.clearLog() }
+    )
+}
