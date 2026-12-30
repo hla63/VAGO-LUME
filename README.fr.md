@@ -52,6 +52,14 @@ Le [guide de l'appli](app-android/README.fr.md) donne la marche à suivre compl�
 
 Le nom des menus change d'un téléphone à l'autre.
 
+**Pourquoi l'appli Google gêne.** Le Bolt n'accepte qu'une appli à la fois. Il communique par deux canaux Bluetooth : un pour les commandes (bouton, voyants), un pour votre voix. L'appli Google sait encore les utiliser, puisque c'était son rôle à l'origine. Quand elle a l'autorisation « Appareils à proximité » :
+
+1. Le Bolt s'allume et se connecte au téléphone.
+2. L'appli Google prend les deux canaux.
+3. Roav Bolt Next les trouve occupés : pas de bouton, pas de micro, pas de Gemini.
+
+Comme Google a arrêté le service, son appli garde la place sans rien en faire. Sans cette autorisation, elle ne peut plus se connecter au Bolt, et les canaux restent libres. C'est ce qui a été constaté sur le Bolt de ce projet : une fois l'autorisation retirée, la connexion a marché et Gemini a répondu.
+
 ## Comment il a été fait
 
 Le protocole du Bolt n'est pas documenté. Il a été retrouvé avec l'aide de Claude, l'IA d'Anthropic, en trois étapes :

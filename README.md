@@ -52,6 +52,14 @@ The [app's guide](app-android/README.md) has the full instructions, including wh
 
 Menu names vary from one phone to another.
 
+**Why the Google app gets in the way.** The Bolt accepts only one app at a time. It uses two Bluetooth channels: one for commands (button, lights) and one for your voice. The Google app still knows how to use them, since that was its original role. When it has the "Nearby devices" permission:
+
+1. The Bolt powers on and connects to the phone.
+2. The Google app takes both channels.
+3. Roav Bolt Next finds them busy: no button, no microphone, no Gemini.
+
+As Google has ended the service, its app holds the place without doing anything with it. Without the permission, it can no longer connect to the Bolt and the channels stay free. This is what happened on the Bolt used for this project: once the permission was removed, the connection worked and Gemini answered.
+
 ## How it was made
 
 The Bolt's protocol is not documented. It was worked out with the help of Claude, Anthropic's AI, in three steps:
