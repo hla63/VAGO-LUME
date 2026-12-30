@@ -1,6 +1,6 @@
 # Roav Bolt firmware backup
 
-Procedure followed on 23 December 2026. Read-only: nothing is written to the Bolt. Wiring diagram: `Wiring-Roav-Bolt-SeenGreat.png`.
+Procedure followed on 23 December 2026. Read-only: nothing is written to the Bolt. [Wiring diagram](Wiring-Roav-Bolt-SeenGreat.png).
 
 ## The key point: `FTDI_PINOUT=hwspi`
 
@@ -28,7 +28,7 @@ In both cases, GND goes to GND, and TEST goes to VCCIO through switch SW.
 
 ## 2. Power up in the right order
 
-1. With everything off, wire it as shown in the diagram. Set the SeenGreat selector to **3.3 V**.
+1. With everything off, wire it as shown in the [wiring diagram](Wiring-Roav-Bolt-SeenGreat.png). Set the SeenGreat selector to **3.3 V**.
 2. Common ground: MB102 GND and SeenGreat GND must beep in continuity mode.
 3. Before connecting the Bolt, check that the MB102 outputs 5 V (mains adapter set to 9 V, centre positive).
 4. **Close SW** (TEST connected to VCCIO).
