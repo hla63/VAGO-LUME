@@ -62,10 +62,10 @@ Comme Google a arrêté le service, son appli garde la place sans rien en faire.
 
 ## Comment il a été fait
 
-Le protocole du Bolt n'est pas documenté. Il a été retrouvé avec l'aide de Claude, l'IA d'Anthropic, en trois étapes :
+Le protocole du Bolt n'a jamais été documenté officiellement. Il a été retrouvé avec l'aide de Claude, l'IA d'Anthropic, en trois étapes :
 
 1. **[Sauvegarder le firmware](#récupérer-le-firmware)**, en lisant la puce du Bolt par des fils soudés sur sa carte.
-2. **Comprendre le protocole**, en observant les échanges Bluetooth et en lisant cette sauvegarde : bouton, mot-clé, micro, voyants et sons.
+2. **Comprendre le protocole**, en observant les échanges Bluetooth et en lisant cette sauvegarde : bouton, mot-clé, micro, voyants et sons. Le résultat est dans la **[documentation du protocole](PROTOCOLE-ROAV-BOLT.md)**.
 3. **Écrire l'appli**, avec sa propre liaison Bluetooth, son décodeur audio et sa session Gemini.
 
 L'appli ne remplace pas le firmware du Bolt, et il n'est pas nécessaire d'ouvrir le Bolt pour s'en servir.
@@ -85,6 +85,7 @@ La procédure ne fait que lire le Bolt et n'y écrit rien. Il faut en revanche l
 | Fichier | Contenu |
 |---|---|
 | [`app-android`](app-android/README.fr.md) | Code source de l'appli, et comment la compiler |
+| [`PROTOCOLE-ROAV-BOLT.md`](PROTOCOLE-ROAV-BOLT.md) | Le protocole Bluetooth du Bolt : connexion, messages, et ce qu'il ne faut jamais envoyer |
 | [`SAUVEGARDE-FIRMWARE-ROAV-BOLT.md`](SAUVEGARDE-FIRMWARE-ROAV-BOLT.md) | Comment sauvegarder le firmware, pas à pas |
 | [`Cablage-Roav-Bolt-SeenGreat (1).png`](<Cablage-Roav-Bolt-SeenGreat (1).png>) | Schéma de câblage pour la sauvegarde |
 | [`Roav-Bolt-register-map.pdf`](Roav-Bolt-register-map.pdf) | Carte des réglages internes du Bolt, décodée en partie (en anglais) |

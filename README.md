@@ -62,10 +62,10 @@ As Google has ended the service, its app holds the place without doing anything 
 
 ## How it was made
 
-The Bolt's protocol is not documented. It was worked out with the help of Claude, Anthropic's AI, in three steps:
+The Bolt's protocol was never officially documented. It was worked out with the help of Claude, Anthropic's AI, in three steps:
 
 1. **[Back up the firmware](#recovering-the-firmware)** by reading the Bolt's chip through wires soldered to its board.
-2. **Understand the protocol** by observing Bluetooth traffic and reading that backup: button, wake word, microphone, lights and sounds.
+2. **Understand the protocol** by observing Bluetooth traffic and reading that backup: button, wake word, microphone, lights and sounds. The result is in the **[protocol documentation](ROAV-BOLT-PROTOCOL.md)**.
 3. **Write the app**, with its own Bluetooth link, audio decoder and Gemini session.
 
 The app does not replace the Bolt's firmware, and you do not need to open the Bolt to use it.
@@ -85,6 +85,7 @@ The procedure only reads the Bolt and writes nothing to it. It does require open
 | File | Contents |
 |---|---|
 | [`app-android`](app-android) | Source code of the app, and how to build it |
+| [`ROAV-BOLT-PROTOCOL.md`](ROAV-BOLT-PROTOCOL.md) | The Bolt's Bluetooth protocol: connection, messages, and what never to send |
 | [`ROAV-BOLT-FIRMWARE-BACKUP.md`](ROAV-BOLT-FIRMWARE-BACKUP.md) | How to back up the firmware, step by step |
 | [`Wiring-Roav-Bolt-SeenGreat.png`](Wiring-Roav-Bolt-SeenGreat.png) | Wiring diagram for the backup |
 | [`Roav-Bolt-register-map.pdf`](Roav-Bolt-register-map.pdf) | Map of the Bolt's internal settings, partly decoded |
