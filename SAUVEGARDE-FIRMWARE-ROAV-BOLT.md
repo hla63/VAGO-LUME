@@ -80,7 +80,12 @@ setx FTDI_PINOUT hwspi
 1. Éteindre le MB102, **ouvrir SW**, puis rallumer : le Bolt doit démarrer normalement.
 2. Copier les fichiers à deux endroits.
 
-Cette sauvegarde ne couvre que la puce principale, pas la flash MXIC séparée, qui contient le programme de la puce « OK Google ». Elle ne suffit donc pas à restaurer entièrement un Bolt.
+Cette sauvegarde ne couvre que la puce Bluetooth principale. La carte porte aussi deux mémoires flash MXIC, qui ne sont pas copiées :
+
+- **au dos**, une mémoire reliée à la puce « OK Google », qui contient très probablement son programme ;
+- **côté bouton**, celle du schéma, qui sert probablement aux mises à jour et peut être vide.
+
+Ces rôles sont déduits de photos et de la lecture du firmware, sans mesure sur la carte. Cette sauvegarde ne suffit donc sans doute pas à restaurer entièrement un Bolt.
 
 ## Si ça bloque
 

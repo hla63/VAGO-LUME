@@ -80,7 +80,12 @@ setx FTDI_PINOUT hwspi
 1. Switch off the MB102, **open SW**, then switch it back on: the Bolt must start normally.
 2. Copy the files to two separate places.
 
-This backup covers the main chip only, not the separate MXIC flash that holds the program of the "OK Google" chip. It is therefore not enough to restore a Bolt completely.
+This backup covers the main Bluetooth chip only. The board also carries two MXIC flash memories, which are not copied:
+
+- **on the back**, one connected to the "OK Google" chip, which very probably holds its program;
+- **on the button side**, the one shown in the diagram, which is probably used for updates and may be empty.
+
+These roles are inferred from photos and from reading the firmware, not measured on the board. This backup is therefore probably not enough to restore a Bolt completely.
 
 ## Troubleshooting
 
