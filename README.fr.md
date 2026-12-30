@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**Redonnez vie à votre Anker Roav Bolt.** Le Roav Bolt (R5360) est un petit accessoire qui se branche sur la prise 12 V de la voiture, avec ses micros, un bouton et un anneau lumineux. Il était conçu pour parler à l'Assistant Google. Ce projet le relie à Gemini, grâce à une appli Android entièrement réécrite.
+**Redonnez vie à votre Anker Roav Bolt.** Le Roav Bolt (R5360) est un petit accessoire qui se branche sur la prise 12 V de la voiture, avec ses micros, un bouton et un anneau lumineux. Il était conçu pour parler à l'Assistant Google. Ce projet le relie à Gemini, grâce à une appli Android écrite de zéro.
 
 Dites « OK Google » ou maintenez le bouton, posez votre question et écoutez la réponse dans les haut-parleurs de la voiture.
 
@@ -75,7 +75,7 @@ L'appli ne remplace pas le firmware du Bolt, et il n'est pas nécessaire d'ouvri
 Ce n'est pas nécessaire pour utiliser l'appli. Ces fichiers s'adressent à ceux qui veulent sauvegarder ou étudier leur propre Bolt :
 
 - **[Procédure pas à pas](SAUVEGARDE-FIRMWARE-ROAV-BOLT.md)** : outils, ordre de mise sous tension, commandes, sauvegarde des réglages et dépannage.
-- **[Schéma de câblage](<Cablage-Roav-Bolt-SeenGreat (1).png>)** : comment relier la carte du Bolt à l'adaptateur USB.
+- **[Schéma de câblage](Cablage-Roav-Bolt-SeenGreat.png)** : comment relier la carte du Bolt à l'adaptateur USB.
 - **[Carte des registres](Roav-Bolt-register-map.pdf)** (PDF, en anglais) : les réglages internes du Bolt, décodés en partie d'après la sauvegarde.
 
 La procédure ne fait que lire le Bolt et n'y écrit rien. Il faut en revanche l'ouvrir et souder des fils sur sa carte, à vos risques.
@@ -87,7 +87,7 @@ La procédure ne fait que lire le Bolt et n'y écrit rien. Il faut en revanche l
 | [`app-android`](app-android/README.fr.md) | Code source de l'appli, et comment la compiler |
 | [`PROTOCOLE-ROAV-BOLT.md`](PROTOCOLE-ROAV-BOLT.md) | Le protocole Bluetooth du Bolt : connexion, messages, et ce qu'il ne faut jamais envoyer |
 | [`SAUVEGARDE-FIRMWARE-ROAV-BOLT.md`](SAUVEGARDE-FIRMWARE-ROAV-BOLT.md) | Comment sauvegarder le firmware, pas à pas |
-| [`Cablage-Roav-Bolt-SeenGreat (1).png`](<Cablage-Roav-Bolt-SeenGreat (1).png>) | Schéma de câblage pour la sauvegarde |
+| [`Cablage-Roav-Bolt-SeenGreat.png`](Cablage-Roav-Bolt-SeenGreat.png) | Schéma de câblage pour la sauvegarde |
 | [`Roav-Bolt-register-map.pdf`](Roav-Bolt-register-map.pdf) | Carte des réglages internes du Bolt, décodée en partie (en anglais) |
 
 Le firmware lui-même n'est pas publié ici : il appartient à son propriétaire.

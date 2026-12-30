@@ -1,6 +1,8 @@
 # Sauvegarde du firmware du Roav Bolt
 
-Procédure suivie le 23 décembre 2026. Lecture seule : rien n'est écrit dans le Bolt. [Schéma de câblage](<Cablage-Roav-Bolt-SeenGreat (1).png>).
+[English](ROAV-BOLT-FIRMWARE-BACKUP.md)
+
+Procédure suivie le 23 décembre 2026. Lecture seule : rien n'est écrit dans le Bolt. [Schéma de câblage](Cablage-Roav-Bolt-SeenGreat.png).
 
 ## Le point clé : `FTDI_PINOUT=hwspi`
 
@@ -28,7 +30,7 @@ GND va sur GND et TEST sur VCCIO, à travers l'interrupteur SW, dans les deux ca
 
 ## 2. Allumer dans le bon ordre
 
-1. Tout éteint, câbler selon le [schéma de câblage](<Cablage-Roav-Bolt-SeenGreat (1).png>). Sélecteur du SeenGreat sur **3,3 V**.
+1. Tout éteint, câbler selon le [schéma de câblage](Cablage-Roav-Bolt-SeenGreat.png). Sélecteur du SeenGreat sur **3,3 V**.
 2. Masse commune : le GND du MB102 et celui du SeenGreat doivent biper en continuité.
 3. Avant de relier le Bolt, vérifier que le MB102 donne 5 V (adaptateur réglé sur 9 V, + au centre).
 4. **Fermer SW** (TEST relié à VCCIO).
@@ -77,6 +79,8 @@ setx FTDI_PINOUT hwspi
 
 1. Éteindre le MB102, **ouvrir SW**, puis rallumer : le Bolt doit démarrer normalement.
 2. Copier les fichiers à deux endroits.
+
+Cette sauvegarde ne couvre que la puce principale, pas la flash MXIC séparée, qui contient le programme de la puce « OK Google ». Elle ne suffit donc pas à restaurer entièrement un Bolt.
 
 ## Si ça bloque
 

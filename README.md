@@ -25,7 +25,7 @@ Roav Bolt Next does without that setup: the usual pairing in Android's Bluetooth
 - Lets you ask follow-up questions for 90 seconds.
 - Shows what is happening with the Bolt's lights and sounds.
 - Checks each feature with a step-by-step test.
-- Speaks English or French, depending on the phone's language.
+- Is available in English and French, depending on the phone's language.
 
 | Bolt button | Action |
 |---|---|

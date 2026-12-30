@@ -2,14 +2,14 @@
 
 [English](README.md)
 
-Une appli qui redonne une utilité à l'Anker Roav Bolt (R5360) : dis « OK Google » ou maintiens son bouton, pose ta question, et Gemini répond à voix haute. L'appli est en français si le téléphone est en français, en anglais sinon.
+Une appli qui redonne une utilité à l'Anker Roav Bolt (R5360) : dites « OK Google » ou maintenez son bouton, posez votre question, et Gemini répond à voix haute. L'appli est en français si le téléphone est en français, en anglais sinon.
 
 Projet personnel, sans lien avec Anker ni Google.
 
 ## Ce qu'elle fait
 
-- Se connecte au Bolt en Bluetooth, toute seule si tu veux.
-- Envoie ta question à Gemini et joue la réponse.
+- Se connecte au Bolt en Bluetooth, toute seule si vous le voulez.
+- Envoie votre question à Gemini et joue la réponse.
 - Bouton du Bolt : maintenir 0,5 s pour parler, un appui pour faire taire Gemini, deux appuis pour couper ou rétablir le micro.
 - Commande les voyants et les sons du Bolt.
 - Onglet **Développement** : journal, test guidé, outils de diagnostic.
@@ -26,7 +26,7 @@ Il faut Android 12 ou plus, le Bolt et une clé d'API de [Google AI Studio](http
 4. Retirer à l'appli **Google** du téléphone l'autorisation « Appareils à proximité ». Sinon, elle prend la connexion du Bolt.
 5. Voiture à l'arrêt, lancer **Développement > Diagnostic > Lancer le test**.
 
-**Deux réponses après « OK Google » ?** L'assistant du téléphone t'a entendu aussi. Utilise le bouton du Bolt, ou désactive la détection « Hey Google » du téléphone : le Bolt reconnaît ces mots lui-même.
+**Deux réponses après « OK Google » ?** L'assistant du téléphone vous a entendu aussi. Utilisez le bouton du Bolt, ou désactivez la détection « Hey Google » du téléphone : le Bolt reconnaît ces mots lui-même.
 
 **Pas de son par la prise jack ?** Sur le Bolt de ce projet, la musique et le mains-libres étaient désactivés. Les **Outils avancés** permettent de les activer. C'est un **réglage permanent, écrit dans le Bolt**, qui redémarre ensuite.
 
@@ -34,13 +34,13 @@ Ne pas maintenir le bouton 12 secondes : cela réinitialise le Bolt.
 
 ## Ce qui a été essayé
 
-Le micro, « OK Google », le bouton, les sons du Bolt et les réponses de Gemini ont marché sur un vrai Bolt, avec une version antérieure et plus complète de l'appli. Cette version préliminaire n'a été vérifiée qu'en simulation. À utiliser à tes risques.
+Le micro, « OK Google », le bouton, les sons du Bolt et les réponses de Gemini ont marché sur un vrai Bolt, avec une version antérieure et plus complète de l'appli. Cette version préliminaire n'a été vérifiée qu'en simulation. À utiliser à vos risques.
 
 ## Vie privée
 
-- Tes questions sont envoyées à Google sous forme de son. Avec l'offre gratuite, Google peut s'en servir pour améliorer ses produits.
+- Vos questions sont envoyées à Google sous forme de son. Avec l'offre gratuite, Google peut s'en servir pour améliorer ses produits.
 - La clé d'API est chiffrée sur le téléphone et n'est jamais écrite dans le journal.
-- Quand tu te connectes avec le bouton de l'appli, tes questions sont aussi enregistrées sur le téléphone, puis effacées après 7 jours. Cela se désactive dans les outils avancés. La connexion automatique n'enregistre rien.
+- Quand vous vous connectez avec le bouton de l'appli, vos questions sont aussi enregistrées sur le téléphone, puis effacées après 7 jours. Cela se désactive dans les outils avancés. La connexion automatique n'enregistre rien.
 
 ## Compiler
 
@@ -48,6 +48,6 @@ Ouvrir ce dossier dans Android Studio avec le SDK 35, ou lancer `./gradlew :app:
 
 - `core` : protocole du Bolt, décodeur audio SBC, session Gemini. Sans dépendance à Android.
 - `app` : écrans, Bluetooth, son.
-- Chaque texte est écrit `tr("français", "English")` (voir `core/.../Lang.kt`). Pour essayer l'autre langue, change celle de l'appli dans les réglages d'Android (Android 13 ou plus).
+- Chaque texte est écrit `tr("français", "English")` (voir `core/.../Lang.kt`). Pour essayer l'autre langue, changez celle de l'appli dans les réglages d'Android (Android 13 ou plus).
 
 Le protocole vient de l'observation des échanges Bluetooth et de la lecture d'une sauvegarde du firmware du Bolt. L'appli bloque les messages de mise à jour du firmware (groupe 2) et les réglages permanents connus dans son outil d'envoi libre.

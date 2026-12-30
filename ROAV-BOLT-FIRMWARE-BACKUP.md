@@ -1,5 +1,7 @@
 # Roav Bolt firmware backup
 
+[Français](SAUVEGARDE-FIRMWARE-ROAV-BOLT.md)
+
 Procedure followed on 23 December 2026. Read-only: nothing is written to the Bolt. [Wiring diagram](Wiring-Roav-Bolt-SeenGreat.png).
 
 ## The key point: `FTDI_PINOUT=hwspi`
@@ -30,7 +32,7 @@ In both cases, GND goes to GND, and TEST goes to VCCIO through switch SW.
 
 1. With everything off, wire it as shown in the [wiring diagram](Wiring-Roav-Bolt-SeenGreat.png). Set the SeenGreat selector to **3.3 V**.
 2. Common ground: MB102 GND and SeenGreat GND must beep in continuity mode.
-3. Before connecting the Bolt, check that the MB102 outputs 5 V (mains adapter set to 9 V, centre positive).
+3. Before connecting the Bolt, check that the MB102 outputs 5 V (mains adapter set to 9 V, center positive).
 4. **Close SW** (TEST connected to VCCIO).
 5. Plug the SeenGreat into the PC, then switch on the MB102.
 
@@ -77,6 +79,8 @@ setx FTDI_PINOUT hwspi
 
 1. Switch off the MB102, **open SW**, then switch it back on: the Bolt must start normally.
 2. Copy the files to two separate places.
+
+This backup covers the main chip only, not the separate MXIC flash that holds the program of the "OK Google" chip. It is therefore not enough to restore a Bolt completely.
 
 ## Troubleshooting
 
