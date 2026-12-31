@@ -40,7 +40,6 @@ data class Options(
     val sendHandshake: Boolean = true,      // false = mode « observation seule »
     val openVoiceChannel: Boolean = true,
     val autoReconnect: Boolean = true,
-    val record: Boolean = true,
     /** Attente avant le premier essai : laisse Android connecter d'abord la musique et les appels. */
     val firstDelayMs: Long = 0,
     /** Durée d'insistance après une perte de liaison. */
@@ -201,7 +200,7 @@ object BoltEngine {
      * Une erreur de fichier (mémoire pleine…) arrête l'enregistrement, pas la liaison.
      */
     private class Recorder(
-        private val ctx: Context, private val enabled: Boolean, private val update: ((UiState) -> UiState) -> Unit
+        private val ctx: Context, private val update: ((UiState) -> UiState) -> Unit
     ) : VoiceSink {
         private var wav: StreamingWav? = null
         private var sbc: OutputStream? = null
@@ -227,7 +226,7 @@ object BoltEngine {
             if (refused) { log(tr("Micro coupé : voix ignorée", "Microphone muted: voice ignored")); sendRaw(false, Handshake.MIC_STOP); return }
             val test = testSink
             target = test ?: externalSink
-            if (enabled && test == null) try {
+            if (Recordings.keepSound.value && test == null) try {
                 val dir = File(ctx.filesDir, "bolt").apply { mkdirs() }
                 val base = "audio_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                 var name = base; var k = 2
@@ -293,7 +292,7 @@ object BoltEngine {
         @Volatile private var ready = CountDownLatch(1)
         /** Vrai si la liaison est relancée parce que la poignée de main est restée sans réponse. */
         @Volatile private var noReply = false
-        val recorder = Recorder(ctx, opts.record, ::update)
+        val recorder = Recorder(ctx, ::update)
 
         /** Sans effet dès que la connexion est arrêtée : un ancien fil ne peut pas écraser l'état de la suivante. */
         private fun update(f: (UiState) -> UiState) = state.update { if (stopped) it else f(it) }

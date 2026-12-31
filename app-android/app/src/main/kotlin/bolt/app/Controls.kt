@@ -45,7 +45,10 @@ object Controls {
             var before = am.mode
             am.addOnModeChangedListener(app.mainExecutor) { mode ->
                 if (mode == AudioManager.MODE_NORMAL && before != AudioManager.MODE_NORMAL) callEndedAt = SystemClock.elapsedRealtime()
+                // Sonnerie ou appel : Gemini se tait, et le micro du Bolt se ferme
+                val starts = before == AudioManager.MODE_NORMAL && mode != AudioManager.MODE_NORMAL
                 before = mode
+                if (starts && !GuidedTest.hold.value && activity().copy(muted = false) != Activity()) { BoltEngine.log(tr("APPEL : Gemini s'arrête", "CALL: Gemini stops")); stopAll() }
             }
         }
         BoltEngine.onGesture = { k -> scope.launch { gesture(k) } }

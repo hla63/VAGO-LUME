@@ -9,7 +9,7 @@ Personal project, not affiliated with Anker or Google.
 ## What it does
 
 - Connects to the Bolt over Bluetooth, on its own if you want.
-- Sends your question to Gemini and plays the answer.
+- Sends your question to Gemini and plays the answer. The answer pauses while another app speaks, such as navigation, and stops when a call comes in.
 - Bolt button: hold for 0.5 s to talk, one press to silence Gemini, two presses to mute or unmute the microphone.
 - Drives the Bolt's lights and sounds.
 - **Developer** tab: log, step-by-step test, diagnostic tools.
@@ -40,7 +40,7 @@ The microphone, "OK Google", the button, the Bolt's sounds and Gemini's answers 
 
 - Your questions are sent to Google as audio. On the free tier, Google may use them to improve its products.
 - The API key is encrypted on the phone and never written to the log.
-- When you connect with the app's button, questions are also recorded on the phone and deleted after 7 days. You can turn this off in the advanced tools. Automatic connection records nothing.
+- Your questions are not recorded on the phone. To track down a sound problem, you can turn recording on in **Developer > Diagnostics > Recordings**; the files are then deleted after 7 days, a delay you can change.
 
 ## Build
 

@@ -36,8 +36,7 @@ class BoltReceiver : BroadcastReceiver() {
             ContextCompat.startForegroundService(ctx, Intent(ctx, BoltService::class.java)
                 .setAction(BoltService.ACTION_CONNECT)
                 .putExtra(BoltService.EXTRA_ADDRESS, d.address)
-                .putExtra(BoltService.EXTRA_AUTO, true)
-                .putExtra(BoltService.EXTRA_RECORD, false))
+                .putExtra(BoltService.EXTRA_AUTO, true))
         } catch (e: IllegalStateException) { BoltEngine.log(tr("ERR AUTO : démarrage refusé par Android : ${e.message}", "ERR AUTO: start refused by Android: ${e.message}")) }
     }
 }

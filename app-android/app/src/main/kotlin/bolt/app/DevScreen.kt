@@ -73,8 +73,12 @@ private fun StoredFiles(streaming: Boolean) {
     var stored by remember { mutableStateOf(0 to 0L) }
     var ask by remember { mutableStateOf(false) }
     val days by Recordings.days.collectAsState()
+    val keep by Recordings.keepSound.collectAsState()
     LaunchedEffect(streaming, days) { stored = withContext(Dispatchers.IO) { Recordings.purge(ctx); BoltEngine.stored(ctx) } }
     Section(tr("Enregistrements", "Recordings")) {
+        ToggleRow(tr("Enregistrer le son de mes questions", "Record the sound of my questions"), keep) { Recordings.setKeepSound(ctx, it) }
+        Hint(tr("Utile seulement pour chercher un problème de son. Les fichiers restent dans le téléphone. Gemini reçoit tes questions dans tous les cas.",
+            "Only useful for tracking down a sound problem. The files stay on the phone. Gemini receives your questions either way."))
         Text(if (stored.first == 0) tr("Aucun fichier", "No files") else tr("${stored.first} fichier${if (stored.first > 1) "s" else ""}, %.1f Mo", "${stored.first} file${if (stored.first > 1) "s" else ""}, %.1f MB").format(appLocale(), stored.second / 1e6))
         Dropdown(tr("Supprimer automatiquement", "Delete automatically"), Recordings.CHOICES, days) { Recordings.setDays(ctx, it) }
         Hint(tr("Concerne tes questions enregistrées, les journaux et les bilans partagés. Les fichiers trop vieux sont effacés à l'ouverture de l'appli et à chaque connexion du Bolt.", "Applies to your recorded questions, the logs and the shared reports. Files that are too old are deleted when the app opens and each time the Bolt connects."))
@@ -123,7 +127,6 @@ private fun Advanced(opts: ConnectOptions, onOpts: (ConnectOptions) -> Unit, st:
             ToggleRow(tr("Envoyer la poignée de main (sinon : observation seule)", "Send the handshake (otherwise: observe only)"), opts.handshake) { onOpts(opts.copy(handshake = it)) }
             ToggleRow(tr("Ouvrir le canal voix", "Open the voice channel"), opts.voice) { onOpts(opts.copy(voice = it)) }
             ToggleRow(tr("Reconnexion automatique", "Reconnect automatically"), opts.reconnect) { onOpts(opts.copy(reconnect = it)) }
-            ToggleRow(tr("Enregistrer le son (WAV + SBC)", "Record the sound (WAV + SBC)"), opts.record) { onOpts(opts.copy(record = it)) }
         }
         OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = granted && !probing && !st.running && opts.address != null,
             onClick = { opts.address?.let { SdpProbe.run(ctx, it) } }) { Text(if (probing) tr("Lecture en cours…", "Reading…") else tr("Lire les services du Bolt", "Read the Bolt's services")) }

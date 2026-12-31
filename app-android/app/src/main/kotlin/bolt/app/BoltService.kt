@@ -50,8 +50,7 @@ class BoltService : Service() {
                     giveUpMs = if (AutoConnect.enabled(this)) 3 * 60_000L else 30 * 60_000L,
                     sendHandshake = intent.getBooleanExtra(EXTRA_HANDSHAKE, true),
                     openVoiceChannel = intent.getBooleanExtra(EXTRA_VOICE, true),
-                    autoReconnect = intent.getBooleanExtra(EXTRA_RECONNECT, true),
-                    record = intent.getBooleanExtra(EXTRA_RECORD, true)
+                    autoReconnect = intent.getBooleanExtra(EXTRA_RECONNECT, true)
                 )
                 Gemini.init(this)
                 Controls.init(this)
@@ -140,7 +139,6 @@ class BoltService : Service() {
         const val EXTRA_HANDSHAKE = "handshake"
         const val EXTRA_VOICE = "voice"
         const val EXTRA_RECONNECT = "reconnect"
-        const val EXTRA_RECORD = "record"
         const val EXTRA_AUTO = "auto"
         private const val CHANNEL = "bolt_status"
         /** Faux si les notifications de l'appli, ou celle de la connexion, sont bloquées dans les réglages d'Android. */

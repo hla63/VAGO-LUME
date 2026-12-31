@@ -199,7 +199,7 @@ object Gemini {
         private object Prepare : Cmd
         private class Finish(val gen: Int, val then: () -> Unit) : Cmd
         private object Release : Cmd
-        private class Pcm(val b: ByteArray) : Cmd
+        private class Pcm(val gen: Int, val b: ByteArray) : Cmd
 
         private val q = LinkedBlockingQueue<Cmd>()
         private val lock = Any()
@@ -211,12 +211,40 @@ object Gemini {
             .apply { setReferenceCounted(false) }
         private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-        private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs).build()
+        /** Une autre appli parle, le guidage par exemple : la réponse attend. */
+        @Volatile private var held = false
+        /** Demandé, et pas encore rendu. Utilisé sur le fil du son seulement. */
+        private var asked = false
+        private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener(::onFocus, android.os.Handler(android.os.Looper.getMainLooper())).build()
 
         init { Thread({ loop() }, "gemini-son").start() }
 
+        private fun onFocus(change: Int) {
+            when (change) {
+                AudioManager.AUDIOFOCUS_GAIN -> hold(false)
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> hold(true)
+                AudioManager.AUDIOFOCUS_LOSS -> if (speaking.value) { BoltEngine.log(tr("SON : une autre appli a pris le son, réponse arrêtée", "SOUND: another app took over the sound, answer stopped")); silence() }
+            }
+        }
+
+        private fun hold(on: Boolean) = synchronized(lock) {
+            if (held == on) return@synchronized
+            held = on
+            if (speaking.value) BoltEngine.log(if (on) tr("SON : une autre appli parle, réponse en pause", "SOUND: another app is speaking, answer paused") else tr("SON : la réponse reprend", "SOUND: the answer resumes"))
+            // Tampon déjà fermé par stop() : la fin de la phrase est laissée telle quelle
+            track?.let { if (it.playState != AudioTrack.PLAYSTATE_STOPPED) try { if (on) it.pause() else it.play() } catch (_: IllegalStateException) {} }
+        }
+
+        /** Met la musique en pause. À rappeler si la réponse reprend après une première fin. */
+        private fun ask() {
+            asked = true
+            wake.acquire(120_000)
+            if (am.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) BoltEngine.log(tr("SON : Android refuse de mettre les autres sons en pause", "SOUND: Android refuses to pause other sounds"))
+        }
+
         override fun prepare() { flush(); q.add(Prepare) }
-        override fun play(pcm: ByteArray) { speaking.value = true; q.add(Pcm(pcm)) }
+        override fun play(pcm: ByteArray) { speaking.value = true; q.add(Pcm(gen, pcm)) }
         override fun finish(then: () -> Unit) { q.add(Finish(gen, then)) }
         fun release() { flush(); q.add(Release) }
 
@@ -231,8 +259,8 @@ object Gemini {
             while (true) {
                 try {
                     when (val c = q.take()) {
-                        is Prepare -> { wake.acquire(120_000); am.requestAudioFocus(focus) }
-                        is Pcm -> write(c.b)
+                        is Prepare -> { synchronized(lock) { held = false }; ask() }
+                        is Pcm -> { if (!asked) ask(); write(c) }
                         is Finish -> { drain(); if (q.isEmpty()) speaking.value = false; idle(); if (c.gen == gen) c.then() }
                         is Release -> { flush(); idle(); return }
                     }
@@ -241,11 +269,19 @@ object Gemini {
             }
         }
 
-        private fun idle() { am.abandonAudioFocusRequest(focus); if (wake.isHeld) wake.release() }
+        private fun idle() { asked = false; synchronized(lock) { held = false }; am.abandonAudioFocusRequest(focus); if (wake.isHeld) wake.release() }
 
-        private fun write(b: ByteArray) {
+        private fun write(c: Pcm) {
+            val b = c.b
             var off = 0
+            var waited = 0
             while (off < b.size) {
+                if (c.gen != gen) return        // réponse coupée, même pendant une pause
+                if (held) {
+                    if (waited >= MAX_HOLD) { BoltEngine.log(tr("SON : pause trop longue, réponse abandonnée", "SOUND: paused for too long, answer dropped")); silence(); return }
+                    Thread.sleep(50); waited += 50
+                    continue
+                }
                 // Écriture non bloquante sous verrou : flush() peut couper la réponse à tout moment
                 val n = synchronized(lock) {
                     val t = track ?: if (off == 0) create().also { track = it; it.play() } else return
@@ -267,6 +303,8 @@ object Gemini {
 
         /** stop() laisse jouer ce qui reste dans le tampon ; on attend sa durée avant de rendre la main à la musique. */
         private fun drain() {
+            var paused = 0
+            while (held && paused < MAX_HOLD && synchronized(lock) { track != null }) { Thread.sleep(50); paused += 50 }
             val t = synchronized(lock) { track?.also { it.stop() } } ?: return
             var waited = 0
             while (waited < BUFFER * 1000 / (RATE * 2) + 300) {
@@ -276,7 +314,7 @@ object Gemini {
             synchronized(lock) { if (track === t) { t.release(); track = null } }
         }
 
-        private companion object { const val RATE = 24_000; const val BUFFER = 19_200 /* 400 ms */ }
+        private companion object { const val RATE = 24_000; const val BUFFER = 19_200 /* 400 ms */; const val MAX_HOLD = 20_000 }
     }
 }
 

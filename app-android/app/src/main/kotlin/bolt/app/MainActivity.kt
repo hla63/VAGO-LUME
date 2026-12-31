@@ -93,7 +93,7 @@ internal data class Paired(val name: String, val address: String)
 
 /** Choix de connexion, partagés entre l'accueil et les réglages. */
 internal data class ConnectOptions(
-    val selected: String?, val manual: String, val handshake: Boolean, val voice: Boolean, val reconnect: Boolean, val record: Boolean
+    val selected: String?, val manual: String, val handshake: Boolean, val voice: Boolean, val reconnect: Boolean
 ) {
     val address: String? get() = selected ?: manual.takeIf { it.length == 17 }
 }
@@ -114,7 +114,6 @@ internal fun connect(ctx: Context, o: ConnectOptions) {
         .putExtra(BoltService.EXTRA_HANDSHAKE, o.handshake)
         .putExtra(BoltService.EXTRA_VOICE, o.voice)
         .putExtra(BoltService.EXTRA_RECONNECT, o.reconnect)
-        .putExtra(BoltService.EXTRA_RECORD, o.record)
     ContextCompat.startForegroundService(ctx, i)
 }
 
@@ -131,11 +130,10 @@ private fun App() {
     var handshake by rememberSaveable { mutableStateOf(true) }
     var voice by rememberSaveable { mutableStateOf(true) }
     var reconnect by rememberSaveable { mutableStateOf(true) }
-    var record by rememberSaveable { mutableStateOf(true) }
-    val opts = ConnectOptions(selected, manual, handshake, voice, reconnect, record)
+    val opts = ConnectOptions(selected, manual, handshake, voice, reconnect)
     val onOpts: (ConnectOptions) -> Unit = {
         selected = it.selected; manual = it.manual; handshake = it.handshake
-        voice = it.voice; reconnect = it.reconnect; record = it.record
+        voice = it.voice; reconnect = it.reconnect
     }
     val tabs = rememberSaveableStateHolder()
     val settingsScroll = rememberScrollState()
@@ -202,6 +200,7 @@ private fun HomeTab(opts: ConnectOptions, granted: Boolean, bluetoothProblem: St
     val talk by Gemini.state.collectAsState()
     val speaking by Gemini.speaking.collectAsState()
     val muted by Controls.muted.collectAsState()
+    val kept by Recordings.keepSound.collectAsState()
     val p = phase(st.running, st.controlUp && (st.voiceUp || !st.wantVoice), muted, st.streaming, talk.thinking, talk.busy || speaking, talk.error)
     HomeScreen(
         HomeState(
@@ -212,7 +211,7 @@ private fun HomeTab(opts: ConnectOptions, granted: Boolean, bluetoothProblem: St
                 Phase.CONNECTING -> st.status
                 Phase.IDLE -> tr("Dis « OK Google » ou maintiens le bouton", "Say “OK Google” or hold the button")
                 Phase.MUTED -> tr("« OK Google » est ignoré", "“OK Google” is ignored")
-                Phase.LISTENING -> tr("Pose ta question", "Ask your question")
+                Phase.LISTENING -> if (kept) tr("Pose ta question (son enregistré)", "Ask your question (sound recorded)") else tr("Pose ta question", "Ask your question")
                 Phase.THINKING -> tr("Un instant", "One moment")
                 Phase.SPEAKING -> tr("Un appui sur le Bolt le fait taire", "Press the Bolt once to silence it")
                 Phase.ERROR -> talk.status
