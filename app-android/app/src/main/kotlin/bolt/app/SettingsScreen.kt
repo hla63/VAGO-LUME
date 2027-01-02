@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -37,15 +40,26 @@ import bolt.core.tr
 
 @Composable
 internal fun SettingsScreen(opts: ConnectOptions, onOpts: (ConnectOptions) -> Unit, granted: Boolean, onGrant: () -> Unit,
-                            found: Pair<List<Paired>, String>, onRefresh: () -> Unit, scroll: ScrollState) {
+                            found: Pair<List<Paired>, String>, onRefresh: () -> Unit, scroll: ScrollState,
+                            missing: List<SetupStep> = emptyList(), onSetup: () -> Unit = {}) {
     val ctx = LocalContext.current
     val st by BoltEngine.state.collectAsState()
     val gem by Gemini.settings.collectAsState()
     val muted by Controls.muted.collectAsState()
     val leds by Controls.leds.collectAsState()
+    val look by Appearance.mode.collectAsState()
     var auto by remember { mutableStateOf(AutoConnect.enabled(ctx)) }
 
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Section(tr("Mise en route", "Setup")) {
+            if (missing.isEmpty()) Text(tr("✓ L'indispensable est réglé", "✓ The essentials are set"))
+            else {
+                Text(stepsLeft(missing.size))
+                missing.forEach { Hint("○ ${it.todo}") }
+                Button(onClick = onSetup) { Text(tr("Continuer", "Continue")) }
+            }
+        }
+        Group(tr("Indispensable", "Essential"))
         Section(tr("Connexion", "Connection")) {
             if (st.running) Hint(tr("Déconnecte le Bolt pour en choisir un autre.", "Disconnect the Bolt to choose another one."))
             else if (!granted) {
@@ -70,6 +84,11 @@ internal fun SettingsScreen(opts: ConnectOptions, onOpts: (ConnectOptions) -> Un
             StatusIconRow()
         }
         GeminiSection(gem, st.running)
+        Group(tr("En option", "Optional"))
+        if (gem.enabled && gem.hasKey) ActionsCard(gem.actions)
+        CarCard()
+        Group(tr("Confort", "Comfort"))
+        Section(tr("Apparence", "Appearance")) { Dropdown(tr("Mode clair ou sombre", "Light or dark mode"), Appearance.choices, look) { Appearance.set(ctx, it) } }
         Section(tr("Micro, voyants et sons", "Microphone, lights and sounds")) {
             ToggleRow(tr("Micro coupé", "Microphone muted"), muted) { Controls.setMuted(it) }
             ToggleRow(tr("Voyants du Bolt", "Bolt lights"), leds) { Controls.setLeds(ctx, it) }
@@ -78,6 +97,11 @@ internal fun SettingsScreen(opts: ConnectOptions, onOpts: (ConnectOptions) -> Un
         }
     }
 }
+
+/** Sépare ce qui est nécessaire de ce qui ne l'est pas. */
+@Composable
+private fun Group(title: String) = Text(title, Modifier.padding(start = 4.dp).semantics { heading() },
+    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
 @Composable
 internal fun ChoiceRow(title: String, detail: String?, selected: Boolean, onClick: () -> Unit) {

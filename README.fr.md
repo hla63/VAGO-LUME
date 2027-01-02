@@ -23,9 +23,16 @@ Roav Bolt Next se passe de cette configuration : l'appairage habituel dans les r
 - Elle se connecte au Bolt en Bluetooth, toute seule si vous le voulez.
 - Elle écoute par les micros du Bolt, envoie votre question à Gemini et joue la réponse.
 - Elle accepte les questions de suite pendant 90 secondes.
+- Elle agit sur votre téléphone à la voix, si vous l'autorisez :
+  - **Navigation** : « Emmène-moi à la maison », avec Google Maps ou Waze.
+  - **Musique** : « Mets la musique », « Suivant », « Plus fort », ou le nom d'un artiste.
+  - **Appels** : « Appelle Marie ». Le téléphone dit le nom avant d'appeler, et un appui sur le Bolt annule.
+  - **Position** : « Où suis-je ? »
+  - **Agenda** : « Qu'ai-je demain ? », « Ajoute dentiste mardi à 14 h 30 ». Le téléphone relit le rendez-vous et attend votre oui.
+- Elle retient où vous êtes garé quand vous coupez le contact, et vous y ramène à pied.
 - Elle indique ce qui se passe avec les voyants et les sons du Bolt.
-- Elle vérifie chaque fonction avec un test guidé.
-- Elle est en français ou en anglais, selon la langue du téléphone.
+- Elle vous guide étape par étape à la mise en route, et vérifie les fonctions principales avec un test guidé.
+- Elle a un mode clair et un mode sombre, et elle est en français ou en anglais, selon la langue du téléphone.
 
 | Bouton du Bolt | Action |
 |---|---|
@@ -33,7 +40,7 @@ Roav Bolt Next se passe de cette configuration : l'appairage habituel dans les r
 | Un appui | Faire taire la réponse |
 | Deux appuis | Couper ou rétablir le micro |
 
-C'est une version préliminaire : elle ne permet pas encore de téléphoner, de lancer la navigation, de commander la musique, ni d'utiliser les messages, le répertoire, l'agenda ou la position.
+C'est une version préliminaire : elle ne permet pas encore de lire ou d'envoyer des messages, de créer des rappels, ni de se passer de Gemini.
 
 ## Pour commencer
 
@@ -41,7 +48,7 @@ Il faut Android 12 ou plus, un Roav Bolt et une clé d'API Gemini de [Google AI 
 
 1. Téléchargez l'APK sur la [page Releases](../../releases) et installez-le.
 2. Appairez le Bolt dans les réglages Bluetooth du téléphone.
-3. Ouvrez l'appli, autorisez le Bluetooth, choisissez le Bolt et collez votre clé dans **Réglages**.
+3. Ouvrez l'appli et suivez la mise en route : Bluetooth, votre Bolt, l'appli Google, votre clé, puis les fonctions de votre choix. Chaque autorisation est expliquée avant d'être demandée, et celles en option peuvent être passées.
 
 Le [guide de l'appli](app-android/README.fr.md) donne la marche à suivre complète, y compris si la prise jack reste muette, et explique ce que deviennent vos données. Ne maintenez pas le bouton du Bolt 12 secondes : cela le réinitialise.
 
@@ -89,11 +96,18 @@ La procédure ne fait que lire le Bolt et n'y écrit rien. Il faut en revanche l
 | [`SAUVEGARDE-FIRMWARE-ROAV-BOLT.md`](SAUVEGARDE-FIRMWARE-ROAV-BOLT.md) | Comment sauvegarder le firmware, pas à pas |
 | [`Cablage-Roav-Bolt-SeenGreat.png`](Cablage-Roav-Bolt-SeenGreat.png) | Schéma de câblage pour la sauvegarde |
 | [`Roav-Bolt-register-map.pdf`](Roav-Bolt-register-map.pdf) | Carte des réglages internes du Bolt, décodée en partie (en anglais) |
+| [`LICENSE`](LICENSE) | Licence publique générale GNU, version 3 (en anglais) |
 
 Le firmware lui-même n'est pas publié ici : il appartient à son propriétaire.
 
 ## Où en est le projet
 
-Le micro, « OK Google », le bouton, les sons du Bolt et les réponses de Gemini ont marché sur un vrai Bolt, avec une version antérieure et plus complète de l'appli. La version publiée ici n'a été vérifiée qu'en simulation. Si vous l'essayez, ouvrez une [issue](../../issues) pour dire ce qui marche et ce qui ne marche pas.
+Le micro, « OK Google », le bouton, les sons du Bolt et les réponses de Gemini ont marché sur un vrai Bolt, avec une autre version, plus complète, de l'appli. La version publiée ici, y compris la mise en route, la navigation, la musique, les appels, l'agenda et la voiture garée, n'a été vérifiée qu'en simulation. Si vous l'essayez, ouvrez une [issue](../../issues) pour dire ce qui marche et ce qui ne marche pas.
+
+## Licence
+
+Le code et les documents de ce dépôt sont publiés sous la [licence publique générale GNU v3](LICENSE) (GNU GPL v3). Vous pouvez les utiliser, les étudier, les modifier et les partager. Si vous distribuez une version modifiée, vous devez publier son code source sous la même licence. Ils sont fournis sans aucune garantie.
+
+La licence ne couvre ni le firmware du Bolt, ni les noms et marques d'Anker et de Google, qui appartiennent à leurs propriétaires.
 
 Projet personnel, sans lien avec Anker ni Google. À utiliser à vos risques.

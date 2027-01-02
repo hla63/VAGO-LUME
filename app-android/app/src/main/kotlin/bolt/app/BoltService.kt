@@ -21,7 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Service de premier plan qui garde la connexion RFCOMM en vie écran éteint. */
+/** Service de premier plan (types connectedDevice et, si elle est autorisée, location) qui garde la connexion RFCOMM en vie écran éteint. */
 class BoltService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
@@ -74,6 +74,8 @@ class BoltService : Service() {
                 BoltEngine.stop()
                 finish()
             }
+            // Autorisation de position accordée pendant une connexion : le service doit être redéclaré
+            ACTION_REFRESH -> if (BoltEngine.state.value.running) goForeground() else stopSelf()
             else -> stopSelf()
         }
         return START_NOT_STICKY
@@ -126,8 +128,14 @@ class BoltService : Service() {
     }
 
     private fun declare(n: Notification): Boolean {
+        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        // Lancé en arrière-plan sans « Toujours autoriser », Android refuse le type location : on garde alors la seule liaison
+        if (Where.allowed(this)) try {
+            ServiceCompat.startForeground(this, 1, n, base or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); return true
+        } catch (e: SecurityException) { BoltEngine.log(tr("POSITION : indisponible, connexion faite sans ouvrir l'appli et sans « Toujours autoriser »", "LOCATION: unavailable, connected without opening the app and without “Allow all the time”"))
+        } catch (e: IllegalStateException) { BoltEngine.log(tr("POSITION : type de service refusé, ${e.javaClass.simpleName}", "LOCATION: service type refused, ${e.javaClass.simpleName}")) }
         return try {
-            ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE); true
+            ServiceCompat.startForeground(this, 1, n, base); true
         } catch (e: SecurityException) { BoltEngine.log(tr("ERR service refusé (autorisation) : ${e.message}", "ERR service refused (permission): ${e.message}")); false
         } catch (e: IllegalStateException) { BoltEngine.log(tr("ERR service refusé par Android : ${e.message}", "ERR service refused by Android: ${e.message}")); false }
     }
@@ -135,6 +143,11 @@ class BoltService : Service() {
     companion object {
         const val ACTION_CONNECT = "bolt.app.CONNECT"
         const val ACTION_DISCONNECT = "bolt.app.DISCONNECT"
+        const val ACTION_REFRESH = "bolt.app.REFRESH"
+        /** À appeler quand l'appli est à l'écran. */
+        fun refresh(ctx: Context) {
+            if (BoltEngine.state.value.running) try { ctx.startService(Intent(ctx, BoltService::class.java).setAction(ACTION_REFRESH)) } catch (_: IllegalStateException) {}
+        }
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_HANDSHAKE = "handshake"
         const val EXTRA_VOICE = "voice"

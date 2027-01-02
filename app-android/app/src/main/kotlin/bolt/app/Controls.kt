@@ -29,7 +29,10 @@ object Controls {
     private var audio: AudioManager? = null
     @Volatile private var callEndedAt: Long? = null
 
-    private fun activity() = Activity(muted.value, BoltEngine.state.value.streaming, Gemini.state.value.busy || Gemini.speaking.value)
+    private fun activity() = Activity(muted.value, BoltEngine.state.value.streaming, Gemini.state.value.busy || Gemini.speaking.value || Speaker.speaking.value)
+
+    /** Vrai s'il faut attendre avant d'ouvrir une appli à l'écran. */
+    fun busy() = duringCall() || GuidedTest.hold.value || activity().copy(muted = false) != Activity()
 
     /** Appel en cours, qui sonne ou tout juste terminé. Le mode audio d'Android suffit : aucune autorisation à demander. */
     private fun duringCall() = Gestures.duringCall((audio?.mode ?: AudioManager.MODE_NORMAL) != AudioManager.MODE_NORMAL, callEndedAt, SystemClock.elapsedRealtime())
@@ -51,8 +54,9 @@ object Controls {
                 if (starts && !GuidedTest.hold.value && activity().copy(muted = false) != Activity()) { BoltEngine.log(tr("APPEL : Gemini s'arrête", "CALL: Gemini stops")); stopAll() }
             }
         }
+        BoltEngine.onLost = { Car.parked(app) }
         BoltEngine.onGesture = { k -> scope.launch { gesture(k) } }
-        BoltEngine.acceptVoice = { if (GuidedTest.hold.value) true else !muted.value }
+        BoltEngine.acceptVoice = { if (GuidedTest.hold.value) true else if (muted.value) false else { Speaker.stop(); true } }
         scope.launch { showLeds() }
     }
 
@@ -65,7 +69,7 @@ object Controls {
         if (GuidedTest.hold.value) { GuidedTest.gesture(k); return }     // le test guidé attend ce geste
         val inCall = duringCall()
         when (Gestures.action(k, activity(), inCall)) {
-            Action.TALK -> BoltEngine.sendRaw(false, Handshake.MIC_START)
+            Action.TALK -> { Speaker.stop(); BoltEngine.sendRaw(false, Handshake.MIC_START) }
             Action.STOP -> stopAll()
             Action.MUTE -> setMuted(true)
             Action.UNMUTE -> setMuted(false)
@@ -76,10 +80,19 @@ object Controls {
         }
     }
 
-    /** Fait taire Gemini et ferme le micro : comme un appui sur le Bolt. */
+    /** Fait taire Gemini et les annonces, et ferme le micro : comme un appui sur le Bolt. */
     fun stopAll() {
+        Accord.cancel()
+        Speaker.stop()
         if (BoltEngine.state.value.streaming) BoltEngine.sendRaw(false, Handshake.MIC_STOP)
         Gemini.silence()
+    }
+
+    /** Ouvre le micro comme un appui maintenu. Faux si ce n'est pas possible. */
+    fun listen(): Boolean {
+        if (muted.value || GuidedTest.hold.value || duringCall() || !BoltEngine.state.value.voiceUp) return false
+        BoltEngine.sendRaw(false, Handshake.MIC_START)
+        return true
     }
 
     fun setMuted(on: Boolean) {
@@ -90,10 +103,10 @@ object Controls {
 
     private suspend fun showLeds() {
         var shown = false       // un voyant est allumé par nous depuis le début de cette connexion
-        combine(BoltEngine.state, Gemini.state, Gemini.speaking, combine(muted, leds, GuidedTest.hold) { m, l, h -> Triple(m, l, h) }) { b, g, s, (m, l, hold) ->
+        combine(BoltEngine.state, Gemini.state, Gemini.speaking, Speaker.speaking, combine(muted, leds, GuidedTest.hold) { m, l, h -> Triple(m, l, h) }) { b, g, s, r, (m, l, hold) ->
             if (!b.voiceUp || hold) null
             else if (!l) Led.OFF
-            else Gestures.led(Activity(m, b.streaming, g.busy || s), g.thinking, g.error)
+            else Gestures.led(Activity(m, b.streaming, g.busy || s || r), g.thinking, g.error)
         }.distinctUntilChanged().collectLatest { led ->
             if (led == null) { shown = false; return@collectLatest }
             if (led == Led.OFF && !shown) return@collectLatest

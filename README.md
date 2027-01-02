@@ -23,9 +23,16 @@ Roav Bolt Next does without that setup: the usual pairing in Android's Bluetooth
 - Connects to the Bolt over Bluetooth, on its own if you want.
 - Listens through the Bolt's microphones, sends your question to Gemini and plays the answer.
 - Lets you ask follow-up questions for 90 seconds.
+- Acts on your phone by voice, if you allow it:
+  - **Navigation**: "Take me home", with Google Maps or Waze.
+  - **Music**: "Play music", "Next", "Louder", or an artist by name.
+  - **Calls**: "Call Mary". The phone says the name before calling, and one press on the Bolt cancels.
+  - **Location**: "Where am I?"
+  - **Calendar**: "What do I have tomorrow?", "Add dentist on Tuesday at 2:30 PM". The phone reads the appointment back and waits for your yes.
+- Remembers where you parked when you turn off the ignition, and takes you back on foot.
 - Shows what is happening with the Bolt's lights and sounds.
-- Checks each feature with a step-by-step test.
-- Is available in English and French, depending on the phone's language.
+- Walks you through setup one step at a time, and checks the main features with a guided test.
+- Has a light and a dark mode, and is available in English and French, depending on the phone's language.
 
 | Bolt button | Action |
 |---|---|
@@ -33,7 +40,7 @@ Roav Bolt Next does without that setup: the usual pairing in Android's Bluetooth
 | One press | Silence the answer |
 | Two presses | Mute or unmute the microphone |
 
-This is a preliminary version: it does not yet place calls, start navigation, control music, or use your messages, contacts, calendar or location.
+This is a preliminary version: it does not yet read or send messages, create reminders, or work without Gemini.
 
 ## Get started
 
@@ -41,7 +48,7 @@ You need Android 12 or later, a Roav Bolt, and a Gemini API key from [Google AI 
 
 1. Download the APK from the [Releases page](../../releases) and install it.
 2. Pair the Bolt in the phone's Bluetooth settings.
-3. Open the app, allow Bluetooth, choose the Bolt and paste your key in **Settings**.
+3. Open the app and follow the setup: Bluetooth, your Bolt, the Google app, your key, then the features you want. Each permission is explained first, and the optional ones can be skipped.
 
 The [app's guide](app-android/README.md) has the full instructions, including what to do if the jack stays silent, and explains what happens to your data. Do not hold the Bolt's button for 12 seconds: that resets it.
 
@@ -89,11 +96,18 @@ The procedure only reads the Bolt and writes nothing to it. It does require open
 | [`ROAV-BOLT-FIRMWARE-BACKUP.md`](ROAV-BOLT-FIRMWARE-BACKUP.md) | How to back up the firmware, step by step |
 | [`Wiring-Roav-Bolt-SeenGreat.png`](Wiring-Roav-Bolt-SeenGreat.png) | Wiring diagram for the backup |
 | [`Roav-Bolt-register-map.pdf`](Roav-Bolt-register-map.pdf) | Map of the Bolt's internal settings, partly decoded |
+| [`LICENSE`](LICENSE) | GNU General Public License, version 3 |
 
 The firmware itself is not published here: it belongs to its owner.
 
 ## Status
 
-The microphone, "OK Google", the button, the Bolt's sounds and Gemini's answers worked on one real Bolt, with an earlier, fuller version of the app. The version published here has been checked in simulation only. If you try it, open an [issue](../../issues) to say what works and what does not.
+The microphone, "OK Google", the button, the Bolt's sounds and Gemini's answers worked on one real Bolt, with a separate, fuller version of the app. The version published here, including setup, navigation, music, calls, calendar and parking, has been checked in simulation only. If you try it, open an [issue](../../issues) to say what works and what does not.
+
+## License
+
+The code and documents in this repository are published under the [GNU General Public License v3](LICENSE). You may use, study, change and share them. If you distribute a modified version, you must publish its source code under the same license. They come without any warranty.
+
+The license does not cover the Bolt's firmware, or the names and trademarks of Anker and Google, which belong to their owners.
 
 Personal project, not affiliated with Anker or Google. Use it at your own risk.

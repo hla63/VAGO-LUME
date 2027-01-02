@@ -15,6 +15,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -57,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Appearance.init(this)
         Gemini.init(this)
         Controls.init(this)
         Recordings.init(this)
@@ -132,6 +138,8 @@ private fun App() {
     var reconnect by rememberSaveable { mutableStateOf(true) }
     val opts = ConnectOptions(selected, manual, handshake, voice, reconnect)
     val onOpts: (ConnectOptions) -> Unit = {
+        // Retenu dès le choix : le Bolt se connectera seul, sans passer par « Connecter »
+        if (it.selected != null && it.selected != selected) AutoConnect.remember(ctx, it.selected)
         selected = it.selected; manual = it.manual; handshake = it.handshake
         voice = it.voice; reconnect = it.reconnect
     }
@@ -140,6 +148,9 @@ private fun App() {
 
     var asked by rememberSaveable { mutableStateOf(false) }
     var tapped by remember { mutableStateOf(false) }
+    var google by remember { mutableStateOf(Setup.googleHolds(ctx)) }
+    val gem by Gemini.settings.collectAsState()
+    val missing = remember(granted, opts.address, google, gem) { Setup.missing(granted, opts.address != null, google, gem) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         granted = BoltEngine.hasConnectPermission(ctx)
         found = pairedDevices(ctx)
@@ -151,23 +162,26 @@ private fun App() {
     LifecycleResumeEffect(Unit) {
         granted = BoltEngine.hasConnectPermission(ctx)
         found = pairedDevices(ctx)
+        google = Setup.googleHolds(ctx)
         onPauseOrDispose { }
     }
     LaunchedEffect(Unit) {
-        if (!granted && !asked) {
-            asked = true
-            val p = mutableListOf(Manifest.permission.BLUETOOTH_CONNECT)
-            if (Build.VERSION.SDK_INT >= 33) p.add(Manifest.permission.POST_NOTIFICATIONS)
-            permLauncher.launch(p.toTypedArray())
-        }
+        // Première ouverture : l'assistant explique chaque autorisation avant de la demander
+        if (!asked && !Setup.seen(ctx) && missing.isNotEmpty() && GuidedTest.state.value == null) Setup.open(missing)
+        asked = true
     }
-    val grant = { tapped = true; permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT)) }
+    val grant = { tapped = true; permLauncher.launch(
+        listOfNotNull(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 }).toTypedArray()) }
+    val setup = { Setup.open(missing, missing.firstOrNull()) }
 
     val test by GuidedTest.state.collectAsState()
     test?.let { TestScreen(it, grant); return }
+    val guide by Setup.state.collectAsState()
+    guide?.let { SetupScreen(it, missing, opts, onOpts, grant, found) { found = pairedDevices(ctx) }; return }
 
     BoxWithConstraints {
-        val wide = maxWidth > maxHeight
+        // Barre latérale si l'écran est couché, ou large comme une tablette ou un pliant ouvert
+        val wide = maxWidth > maxHeight || maxWidth >= 600.dp
         Scaffold(Modifier.fillMaxSize(), contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout), bottomBar = {
             if (!wide) NavigationBar {
                 Tab.entries.forEach { t ->
@@ -181,27 +195,29 @@ private fun App() {
                         NavigationRailItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(painterResource(t.icon), null) }, label = { TabLabel(t.label) })
                     }
                 }
-                tabs.SaveableStateProvider(tab.name) { when (tab) {
-                    Tab.HOME -> HomeTab(opts, granted, found.second.takeIf { granted && found.first.isEmpty() }, grant) { tab = Tab.SETTINGS }
-                    Tab.SETTINGS -> SettingsScreen(opts, onOpts, granted, grant, found, { found = pairedDevices(ctx) }, settingsScroll)
-                    Tab.HELP -> HelpScreen()
+                // Sur un grand écran, des lignes trop longues se lisent mal
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 840.dp)) { tabs.SaveableStateProvider(tab.name) { when (tab) {
+                    Tab.HOME -> HomeTab(opts, granted, found.second.takeIf { granted && found.first.isEmpty() }, missing, setup)
+                    Tab.SETTINGS -> SettingsScreen(opts, onOpts, granted, grant, found, { found = pairedDevices(ctx) }, settingsScroll, missing, setup)
+                    Tab.HELP -> HelpScreen { Setup.open(missing) }
                     Tab.DEV -> DevScreen(opts, onOpts, granted) { LogTab() }
-                } }
+                } } } }
             }
         }
     }
 }
 
 @Composable
-private fun HomeTab(opts: ConnectOptions, granted: Boolean, bluetoothProblem: String?, onGrant: () -> Unit, onSettings: () -> Unit) {
+private fun HomeTab(opts: ConnectOptions, granted: Boolean, bluetoothProblem: String?, missing: List<SetupStep>, onSetup: () -> Unit) {
     val ctx = LocalContext.current
     val st by BoltEngine.state.collectAsState()
     val gem by Gemini.settings.collectAsState()
     val talk by Gemini.state.collectAsState()
     val speaking by Gemini.speaking.collectAsState()
+    val announcing by Speaker.speaking.collectAsState()
     val muted by Controls.muted.collectAsState()
     val kept by Recordings.keepSound.collectAsState()
-    val p = phase(st.running, st.controlUp && (st.voiceUp || !st.wantVoice), muted, st.streaming, talk.thinking, talk.busy || speaking, talk.error)
+    val p = phase(st.running, st.controlUp && (st.voiceUp || !st.wantVoice), muted, st.streaming, talk.thinking, talk.busy || speaking || announcing, talk.error)
     HomeScreen(
         HomeState(
             phase = p,
@@ -212,19 +228,19 @@ private fun HomeTab(opts: ConnectOptions, granted: Boolean, bluetoothProblem: St
                 Phase.IDLE -> tr("Dis « OK Google » ou maintiens le bouton", "Say “OK Google” or hold the button")
                 Phase.MUTED -> tr("« OK Google » est ignoré", "“OK Google” is ignored")
                 Phase.LISTENING -> if (kept) tr("Pose ta question (son enregistré)", "Ask your question (sound recorded)") else tr("Pose ta question", "Ask your question")
-                Phase.THINKING -> tr("Un instant", "One moment")
+                Phase.THINKING -> if (talk.status == "Action…") tr("Je m'en occupe", "On it") else tr("Un instant", "One moment")
                 Phase.SPEAKING -> tr("Un appui sur le Bolt le fait taire", "Press the Bolt once to silence it")
                 Phase.ERROR -> talk.status
             },
             granted = granted, hasDevice = opts.address != null, controlUp = st.controlUp, geminiReady = gem.enabled && gem.hasKey,
-            heard = talk.heard.trim().takeLast(400), said = talk.said.trim().takeLast(800)
+            heard = talk.heard.trim().takeLast(400), said = talk.said.trim().takeLast(800), missing = missing
         ),
-        remember(opts, onGrant, onSettings) { HomeActions(
+        remember(opts, missing) { HomeActions(
             connect = { connect(ctx, opts) },
             disconnect = { ctx.startService(Intent(ctx, BoltService::class.java).setAction(BoltService.ACTION_DISCONNECT)) },
             talk = { BoltEngine.sendRaw(false, Handshake.MIC_START) },
             endTalk = { BoltEngine.sendRaw(false, Handshake.MIC_STOP) },
-            silence = Controls::stopAll, mute = Controls::setMuted, grant = onGrant, settings = onSettings
+            silence = Controls::stopAll, mute = Controls::setMuted, setup = onSetup
         ) }
     )
 }

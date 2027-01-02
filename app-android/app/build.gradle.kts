@@ -12,8 +12,8 @@ android {
         applicationId = "bolt.app.vagolume"
         minSdk = 31          // Android 12 : modèle d'autorisations Bluetooth BLUETOOTH_CONNECT
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         resourceConfigurations += listOf("en", "fr")   // textes : fonction tr() du module core
     }
 
@@ -27,7 +27,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {

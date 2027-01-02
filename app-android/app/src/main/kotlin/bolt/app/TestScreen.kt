@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,7 +77,7 @@ internal fun TestScreen(v: TestView, onGrantBluetooth: () -> Unit) {
                     TextButton(GuidedTest::quit) { Text(if (v.step == null) tr("Fermer", "Close") else tr("Arrêter", "Stop")) }
                 }
                 if (v.step != null) LinearProgressIndicator(progress = { v.step.ordinal.toFloat() / TestStep.entries.size }, modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primaryContainer, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+                    color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
                 val body: @Composable (Modifier) -> Unit = { m ->
                     Column(m.verticalScroll(scroll).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (v.step == null) Report(v) else StepBody(v, v.step, onGrantBluetooth)
@@ -112,7 +113,7 @@ private fun StepBody(v: TestView, step: TestStep, onGrantBluetooth: () -> Unit) 
 private fun Level() {
     val l by GuidedTest.level.collectAsState()
     LinearProgressIndicator(progress = { l }, modifier = Modifier.fillMaxWidth().heightIn(min = 12.dp),
-        color = MaterialTheme.colorScheme.primaryContainer, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+        color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
 }
 
 @Composable
@@ -125,7 +126,7 @@ private fun StepButtons(v: TestView) = Column(Modifier.fillMaxWidth(), verticalA
 }
 
 @Composable
-private fun MainButton(text: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth().heightIn(min = 60.dp), shape = CircleShape,
+internal fun MainButton(text: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth().heightIn(min = 60.dp), shape = CircleShape,
     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
     Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
@@ -153,10 +154,13 @@ private fun Checks(onGrantBluetooth: () -> Unit) {
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             list.forEach { c ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = c.ok != true) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = c.ok != true, role = Role.Button) {
                     when (c.kind) {
                         PhoneCheck.Kind.BLUETOOTH -> onGrantBluetooth()
                         PhoneCheck.Kind.NOTIFY -> if (Build.VERSION.SDK_INT >= 33) request(c.kind, Manifest.permission.POST_NOTIFICATIONS)
+                        PhoneCheck.Kind.CONTACTS -> request(c.kind, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
+                        PhoneCheck.Kind.OVERLAY -> ctx.openSettings(overlaySettings(ctx))
+                        PhoneCheck.Kind.VENDOR -> openVendorPermissions(ctx)
                         PhoneCheck.Kind.BATTERY -> ctx.openSettings(appSettings(ctx))
                         PhoneCheck.Kind.GOOGLE -> ctx.openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", GuidedTest.GOOGLE_APP, null)))
                     }

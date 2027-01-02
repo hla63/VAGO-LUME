@@ -37,7 +37,7 @@ class GeminiTest {
         },
         rescue = { ev.add("rescue"); saves }, stopMic = { ev.add("stopMic") }, model = "gemini-live-1", log = { logs.add(it) }, onState = { state = it },
         functions = functions, toolMs = tool, quietMs = 40,
-        onTool = { n, a -> ev.add("tool:$n:${a["nom"]}"); if (n == PhoneTools.WHERE) ToolResult.info { Thread.sleep(slow); if (slow == 13L) error("x"); mapOf("adresse" to "ici") } else if (a["nom"] == "x") ToolResult.error("introuvable") else ToolResult.ok("ok") { ev.add("fait") } },
+        onTool = { n, a -> ev.add("tool:$n:${a["name"]}"); if (n == PhoneTools.WHERE) ToolResult.info { Thread.sleep(slow); if (slow == 13L) error("x"); mapOf("adresse" to "ici") } else if (a["name"] == "x") ToolResult.error("introuvable") else ToolResult.ok("ok") { ev.add("fait") } },
         replyMs = reply, idleMs = idle, maxMicMs = mic, openMs = open)
 
     private fun until(what: String, c: () -> Boolean) { val t = System.nanoTime(); while (!c()) { if (System.nanoTime() - t > 4e9) fail("délai : $what $ev $logs envoyés=${sent.size} ouvertures=$opens $state"); Thread.sleep(3) } }
@@ -200,7 +200,7 @@ class GeminiTest {
         assertEquals(Led.THINKING, Gestures.led(Activity(assistantBusy = true), true, false)); assertEquals(Led.OFF, Gestures.led(Activity(), false, false))
     }
 
-    private fun call(id: String, nom: String) = """{"toolCall":{"functionCalls":[{"id":"$id","name":"appeler_contact","args":{"nom":"$nom"}}]}}"""
+    private fun call(id: String, nom: String) = """{"toolCall":{"functionCalls":[{"id":"$id","name":"call_contact","args":{"name":"$nom"}}]}}"""
     private fun answers() = sent.toTypedArray().mapNotNull { (it["toolResponse"] as? Map<*, *>)?.get("functionResponses") as? List<*> }.map { it[0] as Map<*, *> }
 
     /** L'action ne part qu'après la dernière syllabe de la réponse ; le nom n'est pas dans le journal. */
@@ -208,7 +208,7 @@ class GeminiTest {
         val b = bridge(functions = PhoneTools.declarations); b.onVoiceStart(VoiceParams()); b.onPcm(pcm(300)); until("setup") { sent.isNotEmpty() && audioMs() == 300 }
         val setup = sent[0]["setup"] as Map<*, *>
         assertEquals(PhoneTools.declarations.size, (((setup["tools"] as List<*>)[0] as Map<*, *>)["functionDeclarations"] as List<*>).size)
-        assertTrue("Tu ne peux ni téléphoner" in setup["systemInstruction"].toString())
+        assertTrue("appelle my_location" in setup["systemInstruction"].toString())
         peer!!.onText(call("c1", "Marie")); until("réponse envoyée") { answers().size == 1 }
         assertEquals("c1", answers()[0]["id"]); assertEquals(mapOf("resultat" to "ok"), answers()[0]["response"])
         assertTrue("stopMic" in ev); assertEquals(1, ends()); assertEquals("pas de silence ajouté", 300, audioMs())
@@ -276,7 +276,31 @@ class GeminiTest {
     }
 
 
-    private fun where(id: String) = """{"toolCall":{"functionCalls":[{"id":"$id","name":"ma_position","args":{}}]}}"""
+    @Test fun contacts() {
+        fun c(n: String, vararg p: ContactPhone) = Contact(n, if (p.isEmpty()) listOf(ContactPhone("0", "mobile", false)) else p.toList())
+        val l = listOf(c("Marie Dupont"), c("Marie Martin"), c("Théo"), c("Jean-Luc Bœuf"), c("Maman 😀"), c("Christophe Petit"), c("Sans numéro").copy(phones = emptyList()),
+            c("Dr. Paul Noël", ContactPhone("1", "work", false)), c("paul noel DR", ContactPhone("2", "mobile", false)))
+        fun f(s: String) = ContactMatch.find(s, l)
+        assertEquals("Théo", (f("théo") as ContactMatch.One).contact.name); assertEquals("Marie Dupont", (f("Dupont Marie") as ContactMatch.One).contact.name)
+        assertEquals("Maman 😀", (f("maman") as ContactMatch.One).contact.name); assertEquals("Jean-Luc Bœuf", (f("jean luc") as ContactMatch.One).contact.name)
+        assertEquals(listOf("Marie Dupont", "Marie Martin"), (f("Marie") as ContactMatch.Several).names)
+        // ressemblance ou début de mot : jamais d'appel direct
+        assertEquals(listOf("Théo"), (f("Téo") as ContactMatch.Close).names); assertEquals(listOf("Christophe Petit"), (f("Chris") as ContactMatch.Close).names)
+        assertEquals(listOf("Marie Dupont"), (f("Marie Dupond") as ContactMatch.Close).names)
+        for (x in listOf("Zinedine", "", "??", "sans numéro")) assertEquals(ContactMatch.None, f(x))
+        val two = c("A", ContactPhone("1", "home", false), ContactPhone("2", "mobile", false), ContactPhone("3", "work", true))
+        assertEquals("3", ContactMatch.phone(two, null)!!.number); assertEquals("1", ContactMatch.phone(two, "home")!!.number)
+        assertNull(ContactMatch.phone(c("B"), "work")); assertEquals("2", ContactMatch.phone(two.copy(phones = two.phones.take(2)), null)!!.number)
+    }
+
+    @Test fun appNames() {
+        val l = listOf("Plexamp", "Plex", "YouTube", "YouTube Music", "Maps", "Musique", "Home Assistant")
+        fun f(s: String) = when (val r = ContactMatch.app(s, l)) { is ContactMatch.One -> r.contact.name; is ContactMatch.Close -> "?" + r.names[0]; is ContactMatch.Several -> "+"; else -> "-" }
+        assertEquals("Plexamp", f("plexamp")); assertEquals("Plexamp", f("Plex Amp")); assertEquals("Plex", f("Plex")); assertEquals("YouTube", f("you tube"))
+        assertEquals("YouTube Music", f("youtube music")); assertEquals("?Plexamp", f("Plexam")); assertEquals("Home Assistant", f("home assistant")); assertEquals("-", f("Netflix")); assertEquals("-", f(""))
+    }
+
+    private fun where(id: String) = """{"toolCall":{"functionCalls":[{"id":"$id","name":"my_location","args":{}}]}}"""
 
     /** La recherche ne bloque pas la session ; Gemini peut la redemander, et l'absence de réponse est une erreur visible. */
     @Test fun lookupThenSpokenAnswer() {
@@ -310,10 +334,4 @@ class GeminiTest {
         b.onVoiceStart(VoiceParams()); b.onVoiceEnd(); until("fin 2") { ends() == 2 }; peer!!.onText(call("z", "Marie")); until("outil") { answers().size == 1 }
         peer!!.onClosed(0, "réseau"); until("erreur") { state.error }; assertFalse("rescue" in ev); b.shutdown()
     }
-}
-
-/** Fonctions d'essai : l'appli n'en propose aucune. */
-private object PhoneTools {
-    const val WHERE = "ma_position"
-    val declarations: List<Map<String, Any?>> = listOf("appeler_contact", WHERE).map { mapOf("name" to it, "description" to "essai") }
 }

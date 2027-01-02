@@ -56,7 +56,7 @@ private val BoltShapes = Shapes(
     small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp)
 )
 
-/** Suit le mode clair ou sombre du téléphone. Jaune : actif. Orange : micro coupé, comme le voyant du Bolt. */
+/** Suit le mode clair ou sombre du téléphone, ou celui choisi dans Réglages ([Appearance]). Jaune : actif. Orange : micro coupé, comme le voyant du Bolt. */
 @Composable
 internal fun BoltTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = if (dark) Dark else Light, shapes = BoltShapes, content = content)

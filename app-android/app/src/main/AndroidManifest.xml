@@ -11,14 +11,44 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Actions par la voix : appeler un contact, ouvrir la navigation quand l'appli n'est pas à l'écran -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Position, lue seulement quand une question en a besoin. « Toujours » est exigé quand le service démarre sans l'appli à l'écran -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- Agenda : lire les rendez-vous, en ajouter un après accord -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
 
-    <!-- Synthèse vocale du téléphone, pour l'essai du son dans le test guidé -->
+    <!-- Synthèse vocale du téléphone, pour les annonces et l'essai du son -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
-        <!-- Test guidé : vérifie que l'appli Google n'occupe pas les canaux du Bolt -->
+        <!-- Applis de musique installées, et applis de navigation -->
+        <intent>
+            <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+        <!-- Mise en route et test guidé : vérifie que l'appli Google n'occupe pas les canaux du Bolt -->
         <package android:name="com.google.android.googlequicksearchbox" />
     </queries>
 
@@ -39,10 +69,17 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".LaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".BoltService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|location" />
 
         <!-- exported : la diffusion vient du service Bluetooth d'Android ; elle est réservée au système -->
         <receiver

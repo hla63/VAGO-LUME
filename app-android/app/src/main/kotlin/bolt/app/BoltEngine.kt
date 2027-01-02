@@ -84,6 +84,9 @@ object BoltEngine {
     /** Gestes du bouton. Appelée sur le fil de lecture : ne doit pas bloquer. */
     @Volatile var onGesture: ((BoltEvents.Kind) -> Unit)? = null
 
+    /** Le Bolt, bien connecté, vient de disparaître sans qu'on l'ait demandé. Appelée sur le fil de connexion. */
+    @Volatile var onLost: (() -> Unit)? = null
+
     /** Renvoie faux pour ignorer un flux de voix (micro coupé) : ni enregistré, ni transmis. */
     @Volatile var acceptVoice: (VoiceParams) -> Boolean = { true }
 
@@ -393,6 +396,7 @@ object BoltEngine {
                     closeBoth()
                     update { it.copy(controlUp = false, voiceUp = false, answered = false, streaming = false, a2dp = null, handsFree = null) }
                 }
+                if (!stopped && wasUp && !noReply) onLost?.invoke()
                 if (stopped || !opts.autoReconnect) break
                 val now = System.currentTimeMillis()
                 // Canaux ouverts mais poignée de main sans réponse : ce n'est pas une vraie connexion, sinon on insisterait sans fin

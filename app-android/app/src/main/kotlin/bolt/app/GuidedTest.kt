@@ -64,6 +64,8 @@ data class TestView(
 data class PhoneCheck(val kind: Kind, val ok: Boolean?) {
     enum class Kind(private val fr: String, private val en: String) {
         BLUETOOTH("Appareils à proximité", "Nearby devices"), NOTIFY("Notifications de l'appli", "App notifications"),
+        CONTACTS("Répertoire et appels", "Contacts and calls"), OVERLAY("Affichage par-dessus les applis", "Display over other apps"),
+        VENDOR("Écran de verrouillage et arrière-plan", "Lock screen and background"),
         BATTERY("Batterie sans restriction", "Unrestricted battery use"),
         GOOGLE("Appli Google sans « Appareils à proximité »", "Google app without “Nearby devices”");
 
@@ -248,9 +250,14 @@ object GuidedTest {
     fun checks(ctx: Context): List<PhoneCheck> {
         fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
         val pm = ctx.packageManager
+        val acts = Gemini.settings.value.let { it.enabled && it.hasKey && it.actions }
         return listOfNotNull(
             PhoneCheck(PhoneCheck.Kind.BLUETOOTH, BoltEngine.hasConnectPermission(ctx)),
             if (Build.VERSION.SDK_INT >= 33) PhoneCheck(PhoneCheck.Kind.NOTIFY, has(Manifest.permission.POST_NOTIFICATIONS)) else null,
+            // Seulement si les actions par la voix sont activées
+            PhoneCheck(PhoneCheck.Kind.CONTACTS, PhoneActions.canCall(ctx)).takeIf { acts },
+            PhoneCheck(PhoneCheck.Kind.OVERLAY, PhoneActions.canOpen(ctx)).takeIf { acts },
+            if (acts && PhoneActions.vendorPerms) PhoneCheck(PhoneCheck.Kind.VENDOR, PhoneActions.vendorAllowed(ctx)) else null,
             // Le réglage de batterie propre au fabricant n'est peut-être pas visible ici : une réponse négative ne prouve rien
             PhoneCheck(PhoneCheck.Kind.BATTERY, if (ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)) true else null),
             try {

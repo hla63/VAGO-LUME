@@ -9,8 +9,11 @@ class LangTest {
     private val before = Locale.getDefault()
     @After fun restore() = Locale.setDefault(before)
 
+    /** Descriptions des fonctions, à tous les niveaux. */
+    private fun texts(x: Any?): List<String> = (x as? Map<*, *>)?.flatMap { (k, v) -> if (k == "description" && v is String) listOf(v) else texts(v) } ?: emptyList()
+
     private fun texts() = TestStep.entries.map { it.title } + Verdict.entries.map { it.label } + BoltEvents.Kind.entries.map { it.label } +
-        GeminiMessages.instruction() + listOf(401, 429, 404, 0, 1011).map { GeminiMessages.explain(it, "") } +
+        GeminiMessages.instruction(true) + GeminiMessages.instruction(false) + PhoneTools.declarations.flatMap { texts(it) } + listOf(401, 429, 404, 0, 1011).map { GeminiMessages.explain(it, "") } +
         RawGuard.refusal(byteArrayOf(2, 0, 0, 0))!! + RawGuard.refusal(byteArrayOf(9, 4, 0, 0))!! +
         SdpServices.conclusion(emptyList()) + GeminiState().status + TestReport.summary(emptyMap())
 

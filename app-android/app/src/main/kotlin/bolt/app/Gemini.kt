@@ -17,6 +17,7 @@ import bolt.core.GeminiState
 import bolt.core.Handshake
 import bolt.core.LiveListener
 import bolt.core.LiveTransport
+import bolt.core.PhoneTools
 import bolt.core.ReplyPlayer
 import bolt.core.VoiceParams
 import bolt.core.VoiceSink
@@ -43,7 +44,9 @@ import javax.crypto.spec.GCMParameterSpec
 data class GeminiSettings(
     val enabled: Boolean = false, val hasKey: Boolean = false,
     val model: String = GeminiMessages.DEFAULT_MODEL, val search: Boolean = false, val test: String = "",
-    val startSound: Boolean = true, val endSound: Boolean = false
+    val startSound: Boolean = true, val endSound: Boolean = false, val actions: Boolean = true,
+    /** La clé a été acceptée (true) ou refusée (false) par Google ; null tant qu'on ne sait pas. */
+    val keyOk: Boolean? = null, val checking: Boolean = false
 )
 
 /** Réglages et branchement de Gemini sur [BoltEngine.externalSink]. À appeler depuis le fil principal. */
@@ -64,12 +67,14 @@ object Gemini {
         val p = prefs(ctx)
         settings.value = GeminiSettings(p.getBoolean("enabled", false), KeyVault.read(ctx) != null,
             p.getString("model", null) ?: GeminiMessages.DEFAULT_MODEL, p.getBoolean("search", false),
-            startSound = p.getBoolean("startSound", true), endSound = p.getBoolean("endSound", false))
+            startSound = p.getBoolean("startSound", true), endSound = p.getBoolean("endSound", false), actions = p.getBoolean("actions", true))
+        PhoneActions.init(ctx)
         rebuild(ctx)
     }
 
     fun setEnabled(ctx: Context, on: Boolean) = change(ctx) { it.copy(enabled = on) }
     fun setSearch(ctx: Context, on: Boolean) = change(ctx) { it.copy(search = on) }
+    fun setActions(ctx: Context, on: Boolean) = change(ctx) { it.copy(actions = on) }
     /** Pris en compte tout de suite, sans relancer la session. */
     fun setSounds(ctx: Context, start: Boolean, end: Boolean) {
         settings.value = settings.value.copy(startSound = start, endSound = end)
@@ -79,7 +84,7 @@ object Gemini {
     private fun now(): String {
         val z = java.time.ZonedDateTime.now()
         return tr("Au début de cette conversation, il est ", "At the start of this conversation, it is ") + z.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm, EEEE d MMMM yyyy", appLocale())) +
-            tr(" (fuseau ${z.zone.id}). Donne toujours l'heure locale, jamais l'heure UTC.", " (time zone ${z.zone.id}). Always give the local time, never UTC.")
+            tr(" (fuseau ${z.zone.id}). Donne toujours l'heure locale, jamais l'heure UTC.", " (time zone ${z.zone.id}). Always give the local time, never UTC.") + " " + bolt.core.Agenda.calendarHint(z.toLocalDateTime()) + PhoneActions.placesHint()
     }
 
     /** Coupe la réponse ou annule la question. */
@@ -92,16 +97,16 @@ object Gemini {
 
     fun saveKey(ctx: Context, key: String) {
         val ok = KeyVault.write(ctx, key.trim())
-        change(ctx) { it.copy(hasKey = ok, enabled = ok || it.enabled, test = if (ok) tr("Clé enregistrée", "Key saved") else tr("Clé non enregistrée", "Key not saved")) }
+        change(ctx) { it.copy(hasKey = ok, enabled = ok || it.enabled, keyOk = null, test = if (ok) tr("Clé enregistrée", "Key saved") else tr("Clé non enregistrée", "Key not saved")) }
         if (ok) test(ctx)
     }
 
-    fun deleteKey(ctx: Context) { KeyVault.clear(ctx); change(ctx) { it.copy(hasKey = false, enabled = false, test = tr("Clé effacée", "Key deleted")) } }
+    fun deleteKey(ctx: Context) { KeyVault.clear(ctx); change(ctx) { it.copy(hasKey = false, enabled = false, keyOk = null, test = tr("Clé effacée", "Key deleted")) } }
 
     private fun change(ctx: Context, f: (GeminiSettings) -> GeminiSettings) {
         val s = f(settings.value)
         settings.value = s
-        prefs(ctx).edit().putBoolean("enabled", s.enabled).putString("model", s.model).putBoolean("search", s.search).apply()
+        prefs(ctx).edit().putBoolean("enabled", s.enabled).putString("model", s.model).putBoolean("search", s.search).putBoolean("actions", s.actions).apply()
         rebuild(ctx)
     }
 
@@ -120,6 +125,7 @@ object Gemini {
             connect = { l -> Socket(http, key, l) }, player = pl,
             stopMic = { BoltEngine.sendRaw(false, Handshake.MIC_STOP) },
             model = s.model, search = s.search,
+            functions = if (s.actions) PhoneTools.declarations else emptyList(), onTool = { n, a -> PhoneActions.run(app, n, a) },
             context = ::now, log = BoltEngine::log, onState = { if (bridge === b) state.value = it })
         bridge = b
         BoltEngine.externalSink = sink(b)
@@ -127,6 +133,8 @@ object Gemini {
 
     private fun sink(b: GeminiBridge) = object : VoiceSink {
         override fun onVoiceStart(params: VoiceParams) {
+            Accord.onVoice()
+            PhoneActions.onVoice()
             b.onVoiceStart(params)
             if (settings.value.startSound) BoltEngine.sendRaw(false, BoltEvents.SOUND_START)
         }
@@ -141,16 +149,18 @@ object Gemini {
     fun test(ctx: Context) {
         val app = ctx.applicationContext
         val key = KeyVault.read(app) ?: return
-        settings.value = settings.value.copy(test = tr("Vérification…", "Checking…"))
+        settings.value = settings.value.copy(checking = true, test = tr("Vérification…", "Checking…"))
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         Thread({
             var models = emptyList<String>()
+            var valid: Boolean? = null
             val msg = try {
                 val c = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000").openConnection() as HttpURLConnection
                 try {
                     c.connectTimeout = 10_000; c.readTimeout = 15_000
                     c.setRequestProperty("x-goog-api-key", key)
                     val code = c.responseCode
+                    valid = when (code) { 200 -> true; 400, 401, 403 -> false; else -> null }
                     if (code == 200) {
                         models = GeminiMessages.liveModels(c.inputStream.bufferedReader().use { it.readText() })
                         if (models.isEmpty()) tr("Clé valide, mais aucun modèle vocal disponible", "Key valid, but no voice model available") else tr("Clé valide", "Key valid")
@@ -161,7 +171,7 @@ object Gemini {
             main.post {
                 val cur = settings.value
                 if (models.isNotEmpty() && cur.model !in models) setModel(app, models.first())
-                settings.value = settings.value.copy(test = msg + if (models.isEmpty()) "" else tr(" · modèle ${settings.value.model}", " · model ${settings.value.model}"))
+                settings.value = settings.value.copy(keyOk = valid, checking = false, test = msg + if (models.isEmpty()) "" else tr(" · modèle ${settings.value.model}", " · model ${settings.value.model}"))
                 BoltEngine.log(tr("GEMINI : $msg", "GEMINI: $msg") + if (models.isEmpty()) "" else tr(", modèles vocaux : ${models.take(6).joinToString()}", ", voice models: ${models.take(6).joinToString()}"))
             }
         }, "gemini-test").start()

@@ -80,33 +80,36 @@ internal data class HomeState(
     val controlUp: Boolean = false,
     val geminiReady: Boolean = true,
     val heard: String = "",
-    val said: String = ""
+    val said: String = "",
+    /** Étapes de la mise en route encore à faire. */
+    val missing: List<SetupStep> = emptyList()
 )
 
 internal class HomeActions(
     val connect: () -> Unit = {}, val disconnect: () -> Unit = {}, val talk: () -> Unit = {}, val endTalk: () -> Unit = {},
-    val silence: () -> Unit = {}, val mute: (Boolean) -> Unit = {}, val grant: () -> Unit = {}, val settings: () -> Unit = {}
+    val silence: () -> Unit = {}, val mute: (Boolean) -> Unit = {}, val setup: () -> Unit = {}
 )
 
 @Composable
 internal fun HomeScreen(s: HomeState, a: HomeActions, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (maxWidth > maxHeight) {
             // Téléphone couché sur son support : état à gauche, commandes à droite
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Status(s, 150) }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) { Commands(s, a); Talk(s, a) }
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) { Commands(s, a); if (s.phase == Phase.OFF) ParkedCard(); Talk(s, a) }
             }
         } else Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(Modifier.height(16.dp))
             Status(s, 220)
             Spacer(Modifier.height(4.dp))
             Commands(s, a)
+            if (s.phase == Phase.OFF) ParkedCard()
             Talk(s, a)
         }
     }
@@ -179,8 +182,7 @@ private fun Commands(s: HomeState, a: HomeActions) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (s.phase) {
             Phase.OFF -> when {
-                !s.granted -> BigButton(tr("Autoriser le Bluetooth", "Allow Bluetooth"), null, a.grant)
-                !s.hasDevice -> BigButton(tr("Choisir le Bolt", "Choose the Bolt"), null, a.settings)
+                !s.granted || !s.hasDevice -> BigButton(tr("Continuer la mise en route", "Continue setup"), null, a.setup)
                 else -> BigButton(tr("Connecter", "Connect"), R.drawable.ic_bolt, a.connect)
             }
             Phase.CONNECTING -> {}
@@ -197,18 +199,22 @@ private fun Commands(s: HomeState, a: HomeActions) {
     }
 }
 
+internal fun stepsLeft(n: Int) = if (n == 1) tr("Il reste 1 étape", "1 step left") else tr("Il reste $n étapes", "$n steps left")
+
 @Composable
 private fun Talk(s: HomeState, a: HomeActions) {
-    if (!s.geminiReady) {
+    if (s.missing.isNotEmpty()) {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                Text(tr("Gemini n'est pas activé", "Gemini is not turned on"), style = MaterialTheme.typography.titleMedium)
-                Hint(tr("Sans lui, le Bolt ne peut pas répondre à tes questions.", "Without it, the Bolt can't answer your questions."))
-                TextButton(a.settings, Modifier.align(Alignment.End)) { Text(tr("Configurer Gemini", "Set up Gemini")) }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stepsLeft(s.missing.size), style = MaterialTheme.typography.titleMedium)
+                s.missing.forEach { Text("○ ${it.todo}") }
+                if (SetupStep.GEMINI in s.missing) Hint(tr("Sans Gemini, le Bolt ne peut pas répondre à tes questions.", "Without Gemini, the Bolt can't answer your questions."))
+                // Sinon le gros bouton le fait déjà
+                if (s.phase != Phase.OFF || s.granted && s.hasDevice) TextButton(a.setup, Modifier.align(Alignment.End)) { Text(tr("Continuer", "Continue")) }
             }
         }
-        return
     }
+    if (!s.geminiReady) return
     val c = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (s.heard.isNotBlank()) Bubble(s.heard, c.secondaryContainer, c.onSecondaryContainer, Modifier.align(Alignment.End), true)
